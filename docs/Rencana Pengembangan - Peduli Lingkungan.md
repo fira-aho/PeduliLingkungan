@@ -1,0 +1,181 @@
+# Rencana Pengembangan: Peduli Lingkungan
+
+Dokumen ini menjembatani PRD, ERD, dan desain Stitch menuju kode Flutter. Tidak ada pembagian peran tetap: semua anggota ikut menulis kode. Pembagian paket kerja bersifat **usulan** dan bisa diubah sesuai kesepakatan kelompok.
+
+**Dokumen acuan:** PRD v0.5, ERD (`erd-peduli-lingkungan.md`), daftar 24 UI (Tahap 1 = 13 layar), desain Stitch.
+
+---
+
+## 1. Tech Stack
+
+| Lapisan | Pilihan | Catatan |
+| --- | --- | --- |
+| Aplikasi | **Flutter (Dart)** | Keputusan tim |
+| Database, autentikasi, foto | **Supabase** (PostgreSQL, Auth, Storage) | Keputusan tim |
+| Peta | OpenStreetMap lewat `flutter_map` | Untuk "Pilih di peta". "Buka di peta" cukup membuka tautan eksternal |
+| Kontrol versi | GitHub | Satu repo bersama |
+
+**Paket Flutter yang disarankan** (pakai versi terbaru di pub.dev dan cek kompatibilitasnya sebelum dikunci):
+
+| Kebutuhan | Paket |
+| --- | --- |
+| Koneksi Supabase | `supabase_flutter` |
+| Navigasi | `go_router` |
+| State management | `provider` (sederhana). Sesuaikan dengan yang diajarkan di mata kuliah, lalu **pilih satu dan pakai seragam** |
+| Font | `google_fonts` (Newsreader dan Source Sans 3) |
+| Ambil foto | `image_picker` |
+| Peta | `flutter_map`, `latlong2` |
+| Buka tautan peta | `url_launcher` |
+| Format tanggal Indonesia | `intl` |
+
+---
+
+## 2. Token Desain (dari Stitch, arah Tanah & Daun)
+
+Dipakai di `ThemeData` supaya semua layar seragam.
+
+| Token | Nilai | Dipakai untuk |
+| --- | --- | --- |
+| bone | `#F6F1E7` | Latar layar |
+| cardTint | `#EDE6D6` | Kartu dan panel |
+| forest | `#1F4D3A` | Judul aksen, navigasi aktif, tag aktif |
+| ink | `#1E2A24` | Teks utama |
+| muted | `#5A645D` | Teks pendukung |
+| border | `#8A8372` | Border input |
+| terracotta | `#B04426` | **Satu** aksi utama per layar |
+| brick | `#9E3B22` | Error dan status ditolak atau dibatalkan |
+| introTint | `#E3EADF` | Panel pengantar di Form Usulan |
+
+Radius: kartu 12, tombol dan input 8, tag status 4. Font judul **Newsreader** (sesuai tema Stitch), teks **Source Sans 3**.
+
+---
+
+## 3. Struktur Proyek Flutter
+
+Dikelompokkan per fitur supaya tiap anggota bekerja di folder berbeda dan jarang bentrok di Git.
+
+```text
+lib/
+  main.dart
+  core/
+    theme/            token warna, font, ThemeData
+    router/           go_router, penjaga akses per peran
+    supabase/         inisialisasi klien
+    widgets/          komponen bersama: DateStamp, StatusTag, tombol, kolom form, BottomNav
+  features/
+    auth/             splash, login, register
+    events/           beranda, daftar event, detail event, form buat/edit event
+    proposals/        form usulan, usulan saya, usulan masuk, detail usulan
+    documentation/    upload dokumentasi
+    profile/          profil
+    (tiap fitur: models/, data/ (repository), screens/, widgets/)
+docs/                 PRD, ERD, rencana ini, tangkapan layar desain
+```
+
+---
+
+## 4. Pembagian Paket Kerja (Usulan)
+
+Tidak ada peran tetap. Pekerjaan dibagi menjadi **lima paket** dengan beban yang diusahakan setara, dan setiap anggota memegang satu paket. Bobot dihitung kasar hanya untuk pemerataan: 1 = layar sederhana, 3 = layar dengan banyak logika. Pekerjaan non-layar (database, tema, uji) ikut dihitung.
+
+| Paket | Usulan pemegang | Isi | Layar | Bobot |
+| --- | --- | --- | --- | --- |
+| 1. Backend dan Autentikasi | Rafi | Proyek Supabase, skema dari ERD, aturan akses, fungsi registrasi dan kode pengurus, bucket foto, router dengan penjaga akses per peran | 2 Login, 3 Register | 9 |
+| 2. Fondasi dan Tampilan Utama | Mahsyuri | Proyek Flutter, tema Tanah & Daun, komponen bersama (DateStamp, StatusTag, tombol, kolom form, navigasi bawah) | 1 Splash, 4 Beranda, 7 Profil | 7,5 |
+| 3. Event | Raffa | Pencarian dan daftar event, detail event, RSVP, buat, ubah, dan batalkan event | 5 Daftar Event, 6 Detail Event, 8 Form Buat/Edit Event | 8,5 |
+| 4. Usulan | Andika | Alur usulan dari pengajuan sampai persetujuan (yang otomatis membuat event) atau penolakan | 9 Daftar Usulan Masuk, 10 Detail Usulan, 11 Form Ajukan Usulan, 12 Status Usulan Saya | 8 |
+| 5. Dokumentasi dan Pendukung | Kevin | Unggah foto sebelum dan sesudah, estimasi sampah, komponen "Pilih di peta", rencana uji, dan dokumentasi proyek (PRD, change log, laporan) | 13 Upload Dokumentasi | 8 |
+
+Rata-rata bobot sekitar 8,2 per orang. Selisih terbesar 1,5 poin, wajar untuk perkiraan kasar. **Nama pemegang hanya usulan**, silakan tukar antar paket selama kelima paket tetap terbagi habis.
+
+**Ketergantungan antar paket**
+
+- **Paket 1 (Supabase dan router) dan Paket 2 (tema dan komponen bersama) harus selesai lebih dulu** (Fase 0). Paket lain boleh membuat kerangka layarnya sambil menunggu, lalu memasang tema begitu siap.
+- **Komponen "Pilih di peta" (Paket 5)** dibutuhkan layar 8 (Paket 3) dan layar 11 (Paket 4). Sampai komponen itu selesai, kolom lokasi memakai teks saja, karena koordinat boleh kosong di ERD.
+- **Repository:** tiap pemegang paket menulis repository untuk layarnya sendiri di `features/.../data`, mengikuti skema dari Paket 1. Paket 1 menyediakan repository autentikasi sebagai contoh.
+
+**Uji silang tanpa peran khusus:** setiap paket diuji oleh pemegang paket berikutnya sebelum digabung ke cabang utama (Paket 1 diuji pemegang Paket 2, Paket 2 oleh Paket 3, dan seterusnya, Paket 5 diuji pemegang Paket 1). Penguji memakai kriteria "selesai jika" di bagian 5, dan mencoba alur sebagai **Anggota dan Pengurus**.
+
+Jika dosen menanyakan pembagian kerja, jelaskan bahwa semua anggota menulis kode, dan tiap anggota bertanggung jawab atas paketnya.
+
+---
+
+## 5. Urutan Pengerjaan dan Kriteria Selesai
+
+Kerjakan berurutan. Satu fase harus lolos uji sebelum fase berikutnya dimulai.
+
+### Fase 0: Fondasi
+
+- Repo GitHub, proyek Flutter, struktur folder, `.gitignore` (termasuk file kunci).
+- Proyek Supabase, skema dari ERD, aturan akses.
+- `core/theme` dan komponen bersama (DateStamp, StatusTag, tombol utama).
+
+**Selesai jika:** aplikasi kosong bisa dijalankan di semua laptop anggota, terhubung ke Supabase, dan memakai tema Tanah & Daun.
+
+### Fase 1: Autentikasi (FR-01, FR-02, FR-18, FR-19, FR-20)
+
+Layar 1, 2, 3, dan tombol Keluar di 7.
+
+**Selesai jika:** pendaftar tanpa kode menjadi Anggota, kode benar menjadi Pengurus, kode salah menampilkan error, dan login serta logout berfungsi. Anggota **tidak bisa** membuka layar Pengurus, termasuk lewat panggilan langsung ke database.
+
+### Fase 2: Event (FR-03, FR-09, FR-10, FR-15)
+
+Layar 4, 5, 6, 8 (mode buat dan edit), serta dialog batalkan.
+
+**Selesai jika:** Pengurus bisa membuat, mengubah, dan membatalkan event. Anggota bisa mencari, memfilter, dan melihat detail. Status Akan Datang, Berlangsung, Selesai, dan Dibatalkan tampil benar sesuai tanggal dan jam.
+
+### Fase 3: Usulan (FR-04, FR-05, FR-06, FR-07)
+
+Layar 9, 10, 11, 12, dan dialog tolak.
+
+**Selesai jika:** Anggota bisa mengirim usulan. Pengurus bisa menyetujui, yang otomatis membuat event, atau menolak dengan alasan. Anggota melihat status dan alasan penolakan.
+
+### Fase 4: RSVP dan Dokumentasi (FR-11, FR-13, FR-14)
+
+Tombol daftar di layar 6, layar 13.
+
+**Selesai jika:** Anggota bisa mendaftar dan tidak bisa mendaftar dua kali atau melebihi kuota. Peserta bisa mengunggah foto sebelum dan sesudah. Pengurus bisa mengisi estimasi sampah.
+
+### Fase 5: Penyempurnaan
+
+- State kosong, loading, dan error di semua layar daftar.
+- Fitur Medium dan Low yang tersisa: FR-08, FR-12 (notifikasi dan pengingat), FR-16 (galeri dampak), FR-17 (profil).
+- FR-21 (kode sekali pakai) jika waktu memungkinkan.
+
+**Selesai jika:** semua FR High dan Medium lolos uji silang.
+
+---
+
+## 6. Aturan Tim
+
+1. **Kunci rahasia tidak boleh masuk Git.** Simpan URL dan kunci Supabase di file lokal yang masuk `.gitignore` (misalnya `env.json` dengan `--dart-define-from-file`, atau `flutter_dotenv`).
+2. **Hanya kunci publik (anon) yang boleh ada di aplikasi.** Kunci `service_role` Supabase **tidak boleh pernah** dimasukkan ke kode aplikasi karena melewati semua aturan akses.
+3. **Satu cabang per modul** (contoh: `feature/auth`, `feature/event`). Digabung ke cabang utama lewat pull request yang ditinjau minimal satu anggota lain.
+4. **Satu tugas, satu layar, lalu dijalankan dan dicek** sebelum lanjut, sama seperti saat membuat desain di Stitch.
+5. **Setiap perubahan yang memengaruhi PRD atau ERD dicatat** di change log.
+6. **Kode hasil AI tetap harus dipahami** oleh anggota yang memegang modul itu, karena bisa ditanyakan dosen.
+
+---
+
+## 7. Memakai AI Agen (Antigravity) dengan Terarah
+
+Supaya agen tidak "tersesat", beri arahan tertulis di setiap tugas, dan jangan menyuruh membuat seluruh aplikasi sekaligus.
+
+**Awal sesi:** minta agen membaca `docs/` (PRD, ERD, rencana ini) lebih dulu.
+
+**Template prompt per tugas** (ganti bagian dalam kurung):
+
+```text
+Baca docs/prd-peduli-lingkungan.md, docs/erd-peduli-lingkungan.md, dan docs/rencana-pengembangan-peduli-lingkungan.md terlebih dahulu.
+
+Tugas: kerjakan HANYA [nama layar atau modul] sesuai desain Stitch proyek '[nama proyek Stitch]'.
+Aturan:
+- Flutter dengan Dart. Gunakan token warna, font, dan radius dari core/theme. Jangan membuat gaya baru.
+- Gunakan komponen bersama di core/widgets bila sudah ada.
+- Data diambil lewat repository di features/[fitur]/data, bukan langsung dari widget.
+- Teks UI dalam bahasa Indonesia. Jangan menambah fitur, label, atau teks yang tidak ada di PRD.
+- Jangan mengubah file di luar features/[fitur] kecuali diminta.
+- Setelah selesai, jalankan aplikasi dan jelaskan apa yang berubah serta cara mengujinya.
+```
+
+**Catatan tentang Stitch:** desain dari Stitch berbasis web (HTML). Agen akan menerjemahkannya ke widget Flutter, jadi hasilnya diperlakukan sebagai titik awal yang harus dibandingkan dengan tangkapan layar desain, bukan kode jadi.
