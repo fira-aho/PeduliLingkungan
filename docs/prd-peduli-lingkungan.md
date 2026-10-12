@@ -23,6 +23,7 @@
 | 2026-10-08 | 0.4 | Kelompok | Memperjelas implementasi Kode Pengurus: Tahap Awal memakai kode tetap (agar cepat selesai), dengan rencana pengembangan ke kode sekali pakai berbasis database; revisi FR-18, menambah FR-21, dan merevisi Aturan Registrasi |
 | 2026-10-09 | 0.5 | Kelompok | Menetapkan aturan event hasil usulan (kuota dan jam kosong, dilengkapi Pengurus lewat Edit Event) dan status event yang dihitung otomatis; disesuaikan dengan ERD baru |
 | 2026-10-09 | 0.6 | Kelompok | Menghapus pembagian peran tim dari metadata (dikerjakan bersama); mengonfirmasi Supabase sebagai backend; pembagian paket kerja dipindahkan ke dokumen rencana pengembangan |
+| 2026-10-12 | 0.7 | Kelompok | Menindaklanjuti masukan dosen: usulan wajib disertai proposal PDF dan rencana biaya; persetujuan usulan lewat Formulir Persetujuan (menggantikan aturan kuota dan jam kosong); notifikasi dan pengingat naik ke MVP; menambah FR-22 s/d FR-26, layar Formulir Persetujuan dan Pusat Notifikasi masuk Tahap 1; daftar UI menjadi 25 layar; Pusat Notifikasi dan lonceng khusus Anggota |
 
 ---
 
@@ -32,9 +33,14 @@ Ajakan bersih-bersih lingkungan saat ini umumnya hanya disebarkan lewat media so
 
 Selain itu, belum ada mekanisme yang memastikan kelayakan sebuah event — siapa saja berpotensi mengklaim mengadakan kegiatan tanpa ada pihak yang memvalidasi kejelasan lokasi, waktu, maupun tujuannya. Dampak dari aksi bersih-bersih yang sudah dilakukan pun jarang terdokumentasi dengan baik, sehingga sulit menunjukkan hasil nyata dari kegiatan tersebut (tidak ada bukti before-after, tidak ada data jumlah sampah yang berhasil dikumpulkan).
 
+Pengajuan kegiatan oleh warga atau relawan juga jarang disertai dokumen pendukung seperti proposal, sehingga pengurus sulit menilai kelayakan sebuah usulan. Kegiatan bersih-bersih juga membutuhkan biaya (peralatan, konsumsi, dan kebutuhan lain) yang sering tidak direncanakan dan tidak terlihat secara terbuka. Terakhir, pengaju usulan tidak mendapat kabar yang jelas tentang hasil usulannya, dan peserta mudah lupa jadwal event yang sudah mereka daftar.
+
 **Masalah yang diselesaikan:**
 - Ajakan bersih-bersih lingkungan tersebar tidak terkoordinasi dan sulit dilacak
 - Tidak ada mekanisme validasi kelayakan sebuah event sebelum dipublikasikan
+- Usulan event tidak disertai dokumen pendukung sehingga sulit dinilai kelayakannya
+- Kebutuhan biaya kegiatan (peralatan, konsumsi, dan lainnya) tidak direncanakan dan tidak terlihat oleh pihak yang menyetujui maupun peserta
+- Pengaju usulan tidak mendapat kabar hasil usulannya, dan peserta lupa jadwal event yang sudah didaftar
 - Dampak aksi bersih-bersih jarang terdokumentasi secara jelas dan terukur
 - Relawan kesulitan menemukan event bersih-bersih tepercaya di daerah tertentu
 
@@ -47,8 +53,11 @@ Produk ini dibuat untuk:
 1. Menyediakan wadah terpusat bagi pengurus untuk membuat dan mengelola event bersih-bersih lingkungan secara terstruktur
 2. Memberikan jalur partisipasi bagi anggota melalui pengajuan usulan event, sehingga ide kegiatan tidak terbatas hanya pada pengurus
 3. Menjaga kualitas dan keabsahan event melalui proses tinjauan/persetujuan oleh pengurus sebelum event dipublikasikan
-4. Mempermudah anggota menemukan dan bergabung ke event bersih-bersih terdekat
-5. Mendokumentasikan dampak nyata dari setiap event (foto before-after, estimasi jumlah sampah terkumpul)
+4. Memastikan usulan dinilai dengan dasar yang jelas melalui proposal dan rencana biaya yang dilampirkan
+5. Mencatat dan menampilkan rencana biaya kegiatan secara transparan (tanpa mengelola uang)
+6. Mempermudah anggota menemukan dan bergabung ke event bersih-bersih terdekat
+7. Memberi tahu pengaju tentang hasil usulannya, dan mengingatkan peserta akan event yang sudah didaftar
+8. Mendokumentasikan dampak nyata dari setiap event (foto before-after, estimasi jumlah sampah terkumpul)
 
 ---
 
@@ -56,17 +65,17 @@ Produk ini dibuat untuk:
 
 ### Persona 1 — Pengurus
 **Nama (contoh):** Dimas, 24 tahun, koordinator komunitas lingkungan lokal
-**Kebutuhan:** Mengelola kegiatan bersih-bersih secara terorganisir, memastikan setiap event yang terbit jelas dan layak dijalankan.
+**Kebutuhan:** Mengelola kegiatan bersih-bersih secara terorganisir, memastikan setiap event yang terbit jelas, layak, dan biayanya terencana.
 
 **Skenario:**
-Dimas menerima banyak usulan lokasi kotor dari anggota komunitasnya lewat aplikasi. Ia membuka halaman Review Usulan, memeriksa detail lokasi dan alasan yang diajukan, lalu menyetujui salah satu usulan yang dianggap paling mendesak. Event tersebut otomatis terbit dan bisa diikuti anggota lain. Di waktu lain, Dimas juga langsung membuat event sendiri untuk kegiatan rutin bulanan komunitasnya tanpa perlu melalui proses pengajuan.
+Dimas membuka daftar Usulan Masuk dan memilih salah satu usulan. Ia membaca alasan, membuka proposal PDF yang dilampirkan, dan memeriksa rencana biaya yang diajukan. Karena usulannya layak, ia menekan Setujui, lalu mengisi Formulir Persetujuan: tanggal, jam mulai dan selesai, kuota, perlengkapan, rencana biaya, sumber dana, dan catatan untuk pengaju. Begitu disimpan, event terbit dan pengaju mendapat notifikasi. Untuk usulan lain yang belum layak, Dimas menekan Tolak dan menulis alasan, yang akan diterima pengaju lewat notifikasi. Di waktu lain, Dimas juga langsung membuat event sendiri untuk kegiatan rutin komunitasnya, lengkap dengan rencana biayanya.
 
 ### Persona 2 — Anggota
 **Nama (contoh):** Sari, 20 tahun, mahasiswa yang peduli isu lingkungan
 **Kebutuhan:** Mencari kegiatan bersih-bersih yang bisa diikuti, dan menyalurkan ide lokasi yang menurutnya perlu dibersihkan.
 
 **Skenario:**
-Sari melihat tumpukan sampah di sekitar taman dekat kosnya. Ia membuka aplikasi, mengisi form usulan event dengan lokasi dan alasan, lalu mengirimkannya ke pengurus. Beberapa hari kemudian ia mendapat notifikasi bahwa usulannya disetujui. Sari pun mendaftar (RSVP) untuk ikut event tersebut, hadir pada hari pelaksanaan, dan mengunggah foto before-after sebagai dokumentasi kontribusinya.
+Sari melihat tumpukan sampah di sekitar taman dekat kosnya. Ia membuka aplikasi dan mengisi form usulan: judul, lokasi, tanggal, alasan, estimasi biaya (peralatan, konsumsi, lain-lain), sumber dana, dan mengunggah proposal dalam bentuk PDF. Setelah dikirim, ia menunggu. Beberapa hari kemudian lonceng di aplikasinya menampilkan notifikasi bahwa usulannya disetujui (atau ditolak, lengkap dengan alasannya). Sari mendaftar (RSVP) ke event tersebut, dan aplikasi menjadwalkan pengingat H-1. Ia hadir pada hari pelaksanaan dan mengunggah foto before-after sebagai dokumentasi kontribusinya.
 
 ---
 
@@ -74,10 +83,12 @@ Sari melihat tumpukan sampah di sekitar taman dekat kosnya. Ia membuka aplikasi,
 
 ### In Scope (Termasuk dalam pengembangan saat ini)
 - Sistem autentikasi dengan dua peran: Pengurus dan Anggota (pendaftaran terbuka; semua pendaftar otomatis menjadi Anggota, akses Pengurus melalui kode undangan)
-- Pengurus dapat membuat event secara langsung
-- Anggota dapat mengajukan usulan event untuk ditinjau pengurus
-- Pengurus dapat menyetujui/menolak usulan event
+- Pengurus dapat membuat event secara langsung, termasuk rencana biaya dan sumber dana
+- Anggota dapat mengajukan usulan event untuk ditinjau pengurus, dengan proposal PDF wajib, rencana biaya, dan sumber dana
+- Pengurus dapat menolak usulan (dengan alasan) atau menyetujuinya lewat Formulir Persetujuan
 - Anggota dapat mencari, melihat detail, dan mendaftar (RSVP) ke event
+- Rencana biaya kegiatan: tiga kategori (Peralatan, Konsumsi, Lain-lain) dengan total otomatis, serta label sumber dana (hanya pencatatan, tanpa transaksi uang)
+- Notifikasi dalam aplikasi (Pusat Notifikasi) untuk hasil usulan, dan pengingat H-1 setelah mendaftar event
 - Dokumentasi dampak event (upload foto before-after, estimasi jumlah sampah)
 
 ### Out of Scope (Belum termasuk dalam tahap ini)
@@ -85,7 +96,10 @@ Sari melihat tumpukan sampah di sekitar taman dekat kosnya. Ia membuka aplikasi,
 - Peta titik rawan sampah (pelaporan lokasi kotor secara crowdsourced di luar alur pengajuan event)
 - Sistem badge/riwayat kontribusi personal
 - Fitur sosial tambahan (komentar, chat antar pengguna, dsb.)
-- Integrasi pembayaran atau donasi
+- Pengelolaan uang: pembayaran, donasi, iuran peserta, dan pembukuan kas komunitas (aplikasi hanya mencatat rencana biaya)
+- Realisasi biaya setelah event (FR-26): direncanakan sebagai pengembangan lanjutan
+- Notifikasi push yang muncul saat aplikasi tertutup (notifikasi dalam aplikasi dan pengingat lokal sudah cukup untuk tahap ini)
+- Notifikasi ke Pengurus untuk usulan baru (Pengurus melihat usulan lewat daftar Usulan Masuk)
 - Seleksi/persetujuan/tes untuk pendaftaran Anggota (pendaftaran dibuat terbuka)
 - Pembuatan akun Pengurus lewat pengajuan dalam aplikasi (Pengurus ditunjuk, bukan mendaftar sendiri)
 - Kode Pengurus sekali pakai berbasis database (FR-21): direncanakan sebagai pengembangan lanjutan, menggantikan kode tetap yang dipakai di tahap awal
@@ -95,11 +109,12 @@ Sari melihat tumpukan sampah di sekitar taman dekat kosnya. Ia membuka aplikasi,
 ## 5. Fitur Inti yang Wajib Ada (MVP)
 
 1. **Login/Register** — pendaftaran terbuka, semua pendaftar otomatis menjadi Anggota; akses Pengurus melalui kode undangan
-2. **Buat Event (Pengurus)** — pengurus membuat event: judul, lokasi, tanggal, kuota
-3. **Ajukan Event (Anggota)** — anggota mengirim usulan event ke pengurus untuk ditinjau
-4. **Review Usulan (Pengurus)** — pengurus menyetujui/menolak usulan yang masuk
+2. **Buat Event (Pengurus)** — pengurus membuat event: judul, lokasi, tanggal, jam, kuota, perlengkapan, rencana biaya, dan sumber dana
+3. **Ajukan Event (Anggota)** — anggota mengirim usulan event beserta proposal PDF (wajib), rencana biaya, dan sumber dana
+4. **Review Usulan (Pengurus)** — pengurus membuka proposal dan rencana biaya, lalu menolak dengan alasan atau menyetujui lewat Formulir Persetujuan
 5. **Cari & Ikut Event** — anggota melihat daftar event dan mendaftar (RSVP)
 6. **Dokumentasi Dampak** — upload foto before-after + estimasi jumlah sampah setelah event selesai
+7. **Notifikasi & Pengingat** — pengaju mendapat notifikasi saat usulan disetujui atau ditolak; peserta mendapat pengingat H-1 setelah mendaftar
 
 ---
 
@@ -109,29 +124,34 @@ Sari melihat tumpukan sampah di sekitar taman dekat kosnya. Ia membuka aplikasi,
 |---|---|---|---|---|
 | FR-01 | Registrasi Akun | User dapat mendaftar dengan nama, email, dan password; semua pendaftar otomatis berperan Anggota. Tersedia kolom opsional "Kode Pengurus" | Calon Pengguna | High |
 | FR-02 | Login | User dapat masuk ke aplikasi menggunakan email & password | Pengurus, Anggota | High |
-| FR-03 | Buat Event Langsung | Pengurus dapat membuat event baru (judul, lokasi, tanggal, kuota) tanpa perlu persetujuan | Pengurus | High |
-| FR-04 | Ajukan Usulan Event | Anggota dapat mengajukan usulan event baru (lokasi, tanggal, alasan) | Anggota | High |
-| FR-05 | Review Usulan Event | Pengurus dapat melihat daftar usulan masuk dan meninjau detailnya | Pengurus | High |
-| FR-06 | Setujui/Tolak Usulan | Pengurus dapat menyetujui atau menolak usulan event, disertai alasan jika ditolak | Pengurus | High |
-| FR-07 | Lihat Status Usulan | Anggota dapat melihat status usulan yang pernah diajukan (Menunggu/Disetujui/Ditolak) | Anggota | Medium |
-| FR-08 | Notifikasi Respons Usulan | Sistem mengirim notifikasi ke anggota saat usulannya direspons pengurus | Anggota | Medium |
+| FR-03 | Buat Event Langsung | Pengurus dapat membuat event baru (judul, lokasi, tanggal, jam mulai dan selesai, kuota, perlengkapan, rencana biaya, sumber dana) tanpa perlu persetujuan | Pengurus | High |
+| FR-04 | Ajukan Usulan Event | Anggota dapat mengajukan usulan event baru (judul, lokasi, tanggal, alasan) beserta proposal PDF, rencana biaya, dan sumber dana. Semua isian tersebut wajib | Anggota | High |
+| FR-05 | Review Usulan Event | Pengurus dapat melihat daftar usulan masuk, meninjau detailnya, membuka proposal, dan melihat rencana biaya | Pengurus | High |
+| FR-06 | Tolak Usulan | Pengurus dapat menolak usulan melalui dialog dengan kolom alasan penolakan yang wajib diisi | Pengurus | High |
+| FR-07 | Lihat Status Usulan | Anggota dapat melihat status usulan yang pernah diajukan (Menunggu/Disetujui/Ditolak) beserta alasan penolakan | Anggota | Medium |
+| FR-08 | Notifikasi Respons Usulan | Sistem membuat notifikasi untuk pengaju saat usulannya disetujui (disertai catatan pengurus jika ada) atau ditolak (disertai alasan) | Anggota | High |
 | FR-09 | Cari & Filter Event | Anggota dapat mencari dan memfilter event berdasarkan lokasi/tanggal | Anggota | High |
-| FR-10 | Lihat Detail Event | Anggota dapat melihat informasi lengkap sebuah event | Pengurus, Anggota | High |
+| FR-10 | Lihat Detail Event | Pengguna dapat melihat informasi lengkap sebuah event, termasuk rencana biaya, sumber dana, dan penanda "Pengingat aktif" setelah mendaftar | Pengurus, Anggota | High |
 | FR-11 | RSVP Event | Anggota dapat mendaftar untuk mengikuti event yang tersedia | Anggota | High |
-| FR-12 | Reminder Event | Sistem mengirim pengingat otomatis H-1 sebelum event berlangsung | Anggota | Medium |
+| FR-12 | Pengingat Event | Setelah mendaftar (RSVP), aplikasi menjadwalkan pengingat H-1 berupa notifikasi pada perangkat | Anggota | High |
 | FR-13 | Upload Dokumentasi Before-After | Peserta dapat mengunggah foto sebelum & sesudah aksi bersih-bersih | Pengurus, Anggota | High |
-| FR-14 | Input Estimasi Sampah | Pengurus/peserta dapat mencatat estimasi jumlah sampah yang terkumpul | Pengurus | Medium |
-| FR-15 | Edit/Batalkan Event | Pengurus dapat mengubah detail event atau membatalkannya | Pengurus | Medium |
+| FR-14 | Input Estimasi Sampah | Pengurus dapat mencatat estimasi jumlah sampah yang terkumpul | Pengurus | Medium |
+| FR-15 | Edit/Batalkan Event | Pengurus dapat mengubah detail event (termasuk jam, kuota, dan rencana biaya) atau membatalkannya | Pengurus | Medium |
 | FR-16 | Lihat Galeri Dampak | Pengguna dapat melihat dokumentasi before-after dari event yang sudah selesai | Pengurus, Anggota | Low |
 | FR-17 | Kelola Profil | User dapat melihat dan mengedit data profil miliknya | Pengurus, Anggota | Low |
 | FR-18 | Aktivasi Akses Pengurus (Kode Tetap) | **Tahap awal:** saat registrasi, user yang memasukkan Kode Pengurus yang sesuai dengan satu kode tetap di sistem otomatis berperan Pengurus; kode salah ditolak dengan pesan error. Dipilih agar pengerjaan cepat selesai, dan akan digantikan oleh FR-21 | Calon Pengguna | High |
-| FR-19 | Pembatasan Akses Berdasarkan Peran | Fitur Pengurus (buat event, review usulan, edit/batalkan event, input estimasi sampah) tidak dapat diakses Anggota | Sistem | High |
+| FR-19 | Pembatasan Akses Berdasarkan Peran | Fitur Pengurus (buat event, review dan setujui/tolak usulan, edit/batalkan event, input estimasi sampah) tidak dapat diakses Anggota. Proposal hanya dapat dibuka oleh pengaju dan Pengurus; notifikasi hanya dapat dibaca pemiliknya | Sistem | High |
 | FR-20 | Logout | User dapat keluar dari akun dan kembali ke halaman Login | Pengurus, Anggota | Medium |
 | FR-21 | Aktivasi Akses Pengurus (Kode Sekali Pakai) | **Pengembangan lanjutan (target pengganti FR-18):** kode Pengurus disimpan di database dengan status "belum dipakai"; saat registrasi sistem mengecek kode, jika valid akun menjadi Pengurus dan kode ditandai "sudah dipakai" sehingga tidak bisa dipakai lagi | Calon Pengguna, Sistem | Medium |
+| FR-22 | Unggah dan Lihat Proposal | Anggota mengunggah proposal berformat PDF (maksimal 5 MB) saat mengajukan usulan; file ditolak jika bukan PDF atau melebihi batas. Pengaju dan Pengurus dapat membuka proposal tersebut | Anggota, Pengurus | High |
+| FR-23 | Rencana Biaya dan Sumber Dana | Pengguna mengisi rencana biaya dalam rupiah untuk tiga kategori (Peralatan, Konsumsi, Lain-lain) dengan total dihitung otomatis, serta memilih satu sumber dana (Kas komunitas, Sponsor, Donasi, Swadaya peserta). Hanya pencatatan, tanpa transaksi uang | Pengurus, Anggota | High |
+| FR-24 | Setujui Usulan Lewat Formulir Persetujuan | Saat Pengurus menekan Setujui, muncul Formulir Persetujuan berisi tanggal, jam mulai dan selesai (wajib), kuota (opsional), perlengkapan (opsional), rencana biaya dan sumber dana (terisi dari usulan, bisa diubah), dan catatan untuk pengaju (opsional). Setelah disimpan, usulan berstatus Disetujui dan event terbit | Pengurus | High |
+| FR-25 | Pusat Notifikasi | Anggota dapat melihat daftar notifikasinya, melihat penanda belum dibaca (lencana pada ikon lonceng), dan menandai notifikasi sebagai sudah dibaca. Pada tahap ini Pengurus belum menerima notifikasi | Anggota | High |
+| FR-26 | Realisasi Biaya | **Pengembangan lanjutan:** setelah event selesai, Pengurus dapat mencatat biaya yang benar-benar terpakai untuk dibandingkan dengan rencana | Pengurus | Low |
 
 ---
 
-## 7. Aturan Peran & Registrasi
+## 7. Aturan Peran, Registrasi, dan Alur Usulan
 
 ### Aturan Registrasi
 - Pendaftaran **terbuka**: siapa saja boleh mendaftar sebagai Anggota, tanpa tes atau persetujuan.
@@ -159,17 +179,41 @@ Alur validasi kode sekali pakai (Pengembangan Lanjutan):
 |---|---|---|
 | Lihat, cari, dan filter event | Ya | Ya |
 | RSVP event | Ya | Ya |
-| Ajukan usulan event | Ya | Tidak perlu (langsung membuat event) |
+| Ajukan usulan event (dengan proposal PDF dan rencana biaya) | Ya | Tidak perlu (langsung membuat event) |
+| Buka proposal | Hanya proposal miliknya | Semua proposal |
 | Buat event langsung | Tidak | Ya |
-| Review, setujui, atau tolak usulan | Tidak | Ya |
-| Edit atau batalkan event | Tidak | Ya |
+| Tolak usulan atau setujui lewat Formulir Persetujuan | Tidak | Ya |
+| Edit atau batalkan event (termasuk rencana biaya) | Tidak | Ya |
 | Upload foto before-after | Ya (jika sudah RSVP) | Ya |
 | Input estimasi sampah | Tidak | Ya |
+| Lihat dan tandai dibaca notifikasi | Ya (hanya miliknya) | Tidak ada notifikasi untuk Pengurus pada tahap ini |
+
+### Aturan Proposal
+- Proposal **wajib** diunggah saat mengajukan usulan.
+- Format **PDF**, ukuran maksimal **5 MB**. File lain atau yang lebih besar ditolak dengan pesan error.
+- File bersifat privat: hanya pengaju dan Pengurus yang dapat membukanya.
+
+### Aturan Rencana Biaya
+- Tiga kategori dalam rupiah: **Peralatan**, **Konsumsi**, **Lain-lain**. Total dihitung otomatis.
+- **Sumber dana** dipilih satu: Kas komunitas, Sponsor, Donasi, atau Swadaya peserta. Ini hanya label informasi.
+- Aplikasi **tidak memproses uang** dan tidak menyimpan saldo kas, pembayaran, ataupun donasi.
+- Pengaju mengisi **estimasi** pada usulan. Pada Formulir Persetujuan, Pengurus dapat menyesuaikannya, dan hasilnya menjadi rencana biaya event.
+- Rencana biaya event tampil di Detail Event dan dapat diubah Pengurus lewat Edit Event.
+- Realisasi biaya setelah event (FR-26) masuk pengembangan lanjutan.
+
+### Aturan Persetujuan dan Penolakan Usulan
+- **Tolak:** Pengurus mengisi alasan penolakan (wajib). Status usulan menjadi Ditolak dan pengaju menerima notifikasi berisi alasan.
+- **Setujui:** Pengurus mengisi Formulir Persetujuan. Jam mulai dan jam selesai wajib; kuota boleh kosong (berarti tanpa batas). Setelah disimpan, status usulan menjadi Disetujui, event baru terbit dengan data formulir, dan pengaju menerima notifikasi.
+- Judul dan lokasi event disalin dari usulan, dan dapat diubah lewat Edit Event.
+
+### Aturan Notifikasi dan Pengingat
+- **Pusat Notifikasi** memuat notifikasi dari sistem untuk pengaju: usulan disetujui (dengan catatan pengurus jika ada) dan usulan ditolak (dengan alasan). Lonceng menampilkan lencana jika ada yang belum dibaca. Pada tahap ini hanya Anggota yang menerima notifikasi dan melihat lonceng; Pengurus belum.
+- **Pengingat H-1** dijadwalkan di perangkat saat anggota mendaftar event, dan muncul sebagai notifikasi perangkat. Pengingat ini tidak tercatat di Pusat Notifikasi.
+- Keterbatasan yang diterima di tahap ini: notifikasi di Pusat Notifikasi hanya terlihat saat aplikasi dibuka (bukan push), dan pengingat yang sudah terjadwal tidak otomatis menyesuaikan jika event kemudian diubah atau dibatalkan.
 
 ### Status Data
 - **Status Event:** Akan Datang → Berlangsung → Selesai (atau Dibatalkan)
 - **Status Usulan:** Menunggu → Disetujui / Ditolak
-- Usulan yang disetujui otomatis menjadi event berstatus Akan Datang. Event ini dibuat dengan kuota dan jam kosong (tanpa batas kuota), karena form usulan hanya berisi judul, lokasi, tanggal, dan alasan. Pengurus dapat melengkapinya melalui Edit Event (FR-15).
 - Status event ditentukan otomatis dari tanggal dan jam; yang disimpan secara eksplisit hanya status Dibatalkan.
 - Upload dokumentasi hanya dapat dilakukan saat event berstatus Berlangsung atau Selesai.
 
@@ -177,46 +221,47 @@ Alur validasi kode sekali pakai (Pengembangan Lanjutan):
 
 ## 8. Daftar UI / Screen Lengkap
 
-Total: **24 screen**, dibagi menjadi 3 tahap. Hanya Tahap 1 yang wajib untuk dikerjakan sekarang.
+Total: **25 screen**, dibagi menjadi 3 tahap. Hanya Tahap 1 yang wajib untuk dikerjakan sekarang.
 
-### Tahap 1 — MVP (13 screen, wajib dikerjakan)
+### Tahap 1 — MVP (15 screen, wajib dikerjakan)
 
 | # | Nama UI | Akses | Fungsi | FR Terkait |
 |---|---|---|---|---|
 | 1 | Splash Screen | Semua | Loading awal, cek status login lalu arahkan ke Beranda atau Login | — |
 | 2 | Login | Semua | Masuk dengan email & password | FR-02 |
 | 3 | Register | Semua | Daftar akun (nama, email, password) + kolom opsional Kode Pengurus | FR-01, FR-18 |
-| 4 | Beranda | Pengurus, Anggota | Event terdekat/terbaru; tombol aksi cepat menyesuaikan peran ("Buat Event" untuk Pengurus, "Ajukan Event" untuk Anggota) | FR-19 |
+| 4 | Beranda | Pengurus, Anggota | Event terdekat/terbaru; tombol aksi cepat menyesuaikan peran ("Buat Event" untuk Pengurus, "Ajukan Event" untuk Anggota); ikon lonceng dengan lencana notifikasi (khusus Anggota) | FR-19, FR-25 |
 | 5 | Daftar Event (Cari & Filter) | Pengurus, Anggota | List event, pencarian, filter lokasi/tanggal | FR-09 |
-| 6 | Detail Event | Pengurus, Anggota | Info lengkap event, daftar peserta, tombol RSVP (Anggota) atau Edit/Batalkan (Pengurus) | FR-10, FR-11, FR-15 |
+| 6 | Detail Event | Pengurus, Anggota | Info lengkap event, rencana biaya dan sumber dana, daftar peserta, tombol RSVP (Anggota) atau Edit/Batalkan (Pengurus), penanda "Pengingat aktif" setelah mendaftar | FR-10, FR-11, FR-12, FR-15, FR-23 |
 | 7 | Profil | Pengurus, Anggota | Lihat/edit data diri, tampil peran, tombol Logout | FR-17, FR-20 |
-| 8 | Form Buat Event | Pengurus | Buat event baru (juga dipakai ulang sebagai mode Edit Event) | FR-03, FR-15 |
+| 8 | Form Buat Event | Pengurus | Buat event baru, termasuk bagian rencana biaya dan sumber dana (juga dipakai ulang sebagai mode Edit Event) | FR-03, FR-15, FR-23 |
 | 9 | Daftar Usulan Masuk | Pengurus | List usulan event dari anggota | FR-05 |
-| 10 | Detail Usulan (Setujui/Tolak) | Pengurus | Review satu usulan, setujui atau tolak dengan alasan | FR-06 |
-| 11 | Form Ajukan Usulan Event | Anggota | Isi dan kirim usulan event ke pengurus | FR-04 |
-| 12 | Status Usulan Saya | Anggota | List usulan yang pernah diajukan beserta statusnya | FR-07 |
+| 10 | Detail Usulan (Setujui/Tolak) | Pengurus | Review satu usulan: kartu proposal (lihat/unduh), rencana biaya, sumber dana. Tombol Tolak membuka dialog alasan, tombol Setujui membuka Formulir Persetujuan | FR-05, FR-06, FR-22 |
+| 11 | Form Ajukan Usulan Event | Anggota | Isi usulan, unggah proposal PDF, isi rencana biaya dan sumber dana, lalu kirim ke pengurus | FR-04, FR-22, FR-23 |
+| 12 | Status Usulan Saya | Anggota | List usulan yang pernah diajukan beserta statusnya dan alasan penolakan | FR-07 |
 | 13 | Upload Dokumentasi Event | Pengurus, Anggota | Upload foto before-after; estimasi sampah hanya untuk Pengurus | FR-13, FR-14 |
+| 14 | Formulir Persetujuan Usulan | Pengurus | Tanggal, jam mulai dan selesai, kuota, perlengkapan, rencana biaya, sumber dana, catatan untuk pengaju; tombol "Setujui dan Terbitkan Event" | FR-24, FR-23 |
+| 15 | Pusat Notifikasi | Anggota | Daftar notifikasi (usulan disetujui atau ditolak), penanda belum dibaca, tandai dibaca | FR-08, FR-25 |
 
-### Tahap 2 — Pelengkap (3 screen, dikerjakan jika MVP sudah stabil)
+### Tahap 2 — Pelengkap (2 screen, dikerjakan jika MVP sudah stabil)
 
 | # | Nama UI | Akses | Fungsi | FR Terkait |
 |---|---|---|---|---|
-| 14 | Pusat Notifikasi | Pengurus, Anggota | Daftar notifikasi (respons usulan, reminder event H-1) | FR-08, FR-12 |
-| 15 | Galeri Dampak | Pengurus, Anggota | Kumpulan foto before-after dan data sampah dari event yang selesai | FR-16 |
-| 16 | Lupa Password | Semua | Reset password lewat email | — |
+| 16 | Galeri Dampak | Pengurus, Anggota | Kumpulan foto before-after dan data sampah dari event yang selesai | FR-16 |
+| 17 | Lupa Password | Semua | Reset password lewat email | — |
 
 ### Tahap 3 — Pengembangan Masa Depan (8 screen, saat ini Out of Scope)
 
 | # | Nama UI | Fungsi | Fitur Induk |
 |---|---|---|---|
-| 17 | Daftar Grup/Komunitas | List grup yang tersedia | Grup/Komunitas |
-| 18 | Detail Grup | Info grup, anggota, dan event grup | Grup/Komunitas |
-| 19 | Buat Grup | Form membuat grup baru | Grup/Komunitas |
-| 20 | Peta Titik Rawan Sampah | Peta titik kotor hasil laporan pengguna beserta statusnya | Peta Titik Rawan |
-| 21 | Form Lapor Titik Kotor | Tandai lokasi di peta, isi deskripsi dan foto | Peta Titik Rawan |
-| 22 | Detail Titik Rawan | Info titik, status (Perlu Aksi / Terjadwal / Sudah Dibersihkan) | Peta Titik Rawan |
-| 23 | Riwayat Kontribusi & Badge | Riwayat event dan badge non-kompetitif | Badge Kontribusi |
-| 24 | Peta Event | Tampilan event dalam bentuk pin di peta | Peta Titik Rawan |
+| 18 | Daftar Grup/Komunitas | List grup yang tersedia | Grup/Komunitas |
+| 19 | Detail Grup | Info grup, anggota, dan event grup | Grup/Komunitas |
+| 20 | Buat Grup | Form membuat grup baru | Grup/Komunitas |
+| 21 | Peta Titik Rawan Sampah | Peta titik kotor hasil laporan pengguna beserta statusnya | Peta Titik Rawan |
+| 22 | Form Lapor Titik Kotor | Tandai lokasi di peta, isi deskripsi dan foto | Peta Titik Rawan |
+| 23 | Detail Titik Rawan | Info titik, status (Perlu Aksi / Terjadwal / Sudah Dibersihkan) | Peta Titik Rawan |
+| 24 | Riwayat Kontribusi & Badge | Riwayat event dan badge non-kompetitif | Badge Kontribusi |
+| 25 | Peta Event | Tampilan event dalam bentuk pin di peta | Peta Titik Rawan |
 
 ### Komponen & State Penting (bukan screen terpisah)
 
@@ -225,11 +270,16 @@ Bagian ini dicatat agar tidak terlupa saat desain dan coding.
 | Komponen/State | Dipakai di | Keterangan |
 |---|---|---|
 | Dialog Tolak Usulan (kolom alasan) | Screen 10 | Pop-up input alasan saat Pengurus menolak |
+| Dialog/umpan balik sukses persetujuan | Screen 14 | Pesan bahwa usulan disetujui, event terbit, dan pengaju akan diberi tahu |
 | Dialog Konfirmasi Batalkan Event | Screen 6 | Konfirmasi sebelum event dibatalkan |
+| Komponen Rencana Biaya (3 kategori, total otomatis, sumber dana) | Screen 8, 11, 14; tampilan baca di 6 dan 10 | Satu komponen bersama untuk mengisi dan menampilkan rencana biaya |
+| Kartu Proposal (nama file, tombol lihat/unduh) | Screen 10; pemilih file di screen 11 | Pratinjau dan akses file PDF |
+| Error unggah proposal | Screen 11 | Pesan saat file bukan PDF atau melebihi 5 MB |
 | Daftar Peserta Event | Screen 6 | Bagian di dalam Detail Event |
+| Penanda "Pengingat aktif" | Screen 6 | Muncul setelah anggota mendaftar |
 | Mode Edit Event | Screen 8 | Form yang sama dengan Buat Event, field terisi data lama |
 | Badge status (Akan Datang/Berlangsung/Selesai/Dibatalkan, Menunggu/Disetujui/Ditolak) | Screen 5, 6, 9, 12 | Label berwarna pada kartu/detail |
-| Pop-up/Badge Notifikasi | Semua screen | Indikator notifikasi sebelum Pusat Notifikasi (Tahap 2) tersedia |
-| Empty State | Screen 5, 9, 12 | Tampilan saat belum ada data (belum ada event/usulan) |
+| Lencana notifikasi pada ikon lonceng | Screen 4 (versi Anggota) | Penanda jumlah notifikasi belum dibaca |
+| Empty State | Screen 5, 9, 12, 15 | Tampilan saat belum ada data (belum ada event/usulan/notifikasi) |
 | Loading & Error State | Semua screen | Indikator memuat dan pesan gagal koneksi |
-| Validasi Form | Screen 3, 8, 11 | Pesan error untuk field kosong/tidak valid, termasuk Kode Pengurus salah |
+| Validasi Form | Screen 3, 8, 11, 14 | Pesan error untuk field kosong/tidak valid, termasuk Kode Pengurus salah |

@@ -1,6 +1,6 @@
 # ERD dan Struktur Data: Peduli Lingkungan
 
-Dokumen ini menggantikan ERD lama di blueprint. Disesuaikan dengan **PRD v0.4**: peran Pengurus dan Anggota, alur usulan event, kode pengurus, dan dokumentasi dampak.
+Dokumen ini disesuaikan dengan **PRD v0.7**: peran Pengurus dan Anggota, alur usulan dengan proposal dan rencana biaya, formulir persetujuan, notifikasi, kode pengurus, dan dokumentasi dampak.
 
 **Backend:** Supabase (PostgreSQL), keputusan tim. Struktur tabel tidak bergantung pada bahasa aplikasi (Flutter).
 
@@ -15,9 +15,11 @@ erDiagram
     PROFILES ||--o{ EVENT : "membuat"
     PROFILES ||--o{ PARTISIPASI : "mengikuti"
     PROFILES ||--o{ DOKUMENTASI : "mengunggah"
+    PROFILES ||--o{ NOTIFIKASI : "menerima"
     EVENT ||--o{ PARTISIPASI : "memiliki"
     EVENT ||--o{ DOKUMENTASI : "memiliki"
     USULAN_EVENT |o--o| EVENT : "menjadi"
+    USULAN_EVENT |o--o{ NOTIFIKASI : "terkait"
     KODE_PENGURUS }o--o| PROFILES : "dipakai_oleh"
 
     PROFILES {
@@ -44,8 +46,15 @@ erDiagram
         float lng
         date tanggal_diusulkan
         text alasan
+        text proposal_path
+        text proposal_nama_file
+        int biaya_peralatan
+        int biaya_konsumsi
+        int biaya_lainnya
+        text sumber_dana
         text status
         text alasan_penolakan
+        text catatan_persetujuan
         uuid ditinjau_oleh FK
         timestamp ditinjau_pada
         timestamp dibuat_pada
@@ -64,6 +73,10 @@ erDiagram
         time jam_selesai
         int kuota
         text perlengkapan
+        int biaya_peralatan
+        int biaya_konsumsi
+        int biaya_lainnya
+        text sumber_dana
         boolean dibatalkan
         float estimasi_sampah_kg
         timestamp dibuat_pada
@@ -81,6 +94,17 @@ erDiagram
         uuid diunggah_oleh FK
         text jenis
         text foto_url
+        timestamp dibuat_pada
+    }
+    NOTIFIKASI {
+        uuid id PK
+        uuid user_id FK
+        text jenis
+        text judul
+        text isi
+        uuid usulan_id FK
+        uuid event_id FK
+        boolean dibaca
         timestamp dibuat_pada
     }
 ```
@@ -125,11 +149,18 @@ Peralihan dari kode tetap ke kode sekali pakai cukup dengan menambah baris baru 
 | lat, lng | float (boleh kosong) | Koordinat dari "Pilih di peta" |
 | tanggal_diusulkan | date | |
 | alasan | text | Alasan atau urgensi |
+| proposal_path | text | Lokasi file proposal di bucket penyimpanan privat. **Wajib** |
+| proposal_nama_file | text | Nama file asli, untuk ditampilkan di kartu proposal |
+| biaya_peralatan, biaya_konsumsi, biaya_lainnya | int | Estimasi dalam rupiah, tidak boleh negatif, default 0. Total dihitung di aplikasi atau tampilan |
+| sumber_dana | text | `kas_komunitas`, `sponsor`, `donasi`, atau `swadaya`. Hanya label informasi |
 | status | text | `menunggu`, `disetujui`, atau `ditolak` |
 | alasan_penolakan | text (boleh kosong) | Wajib diisi jika ditolak |
+| catatan_persetujuan | text (boleh kosong) | Catatan Pengurus untuk pengaju saat menyetujui |
 | ditinjau_oleh | uuid (FK, boleh kosong) | Pengurus yang memutuskan |
 | ditinjau_pada | timestamp (boleh kosong) | |
 | dibuat_pada | timestamp | Dipakai untuk "Diajukan pada" |
+
+Estimasi biaya pada usulan **tidak diubah** saat persetujuan. Versi yang disesuaikan Pengurus disimpan di tabel EVENT, sehingga riwayat estimasi awal tetap ada.
 
 ### EVENT
 
@@ -139,13 +170,15 @@ Peralihan dari kode tetap ke kode sekali pakai cukup dengan menambah baris baru 
 | dibuat_oleh | uuid (FK) | Harus berperan Pengurus |
 | usulan_id | uuid (FK, unik, boleh kosong) | Terisi jika event berasal dari usulan yang disetujui |
 | judul | text | |
-| deskripsi | text | |
+| deskripsi | text | Untuk event dari usulan, awalnya diisi dari `alasan` |
 | lokasi_teks | text | |
 | lat, lng | float (boleh kosong) | |
 | tanggal | date | |
-| jam_mulai, jam_selesai | time (boleh kosong) | Kosong untuk event dari usulan, sampai Pengurus melengkapi lewat Edit Event |
+| jam_mulai, jam_selesai | time | **Wajib** |
 | kuota | int (boleh kosong) | Kosong berarti tanpa batas |
 | perlengkapan | text (boleh kosong) | |
+| biaya_peralatan, biaya_konsumsi, biaya_lainnya | int | Rencana biaya dalam rupiah, default 0 |
+| sumber_dana | text | `kas_komunitas`, `sponsor`, `donasi`, atau `swadaya` |
 | dibatalkan | boolean | Default `false`. Hanya status "Dibatalkan" yang disimpan |
 | estimasi_sampah_kg | float (boleh kosong) | Diisi Pengurus (FR-14) |
 | dibuat_pada, diubah_pada | timestamp | |
@@ -153,10 +186,10 @@ Peralihan dari kode tetap ke kode sekali pakai cukup dengan menambah baris baru 
 **Status tampil dihitung otomatis, bukan disimpan:**
 - `dibatalkan = true` → **Dibatalkan**
 - Sekarang sebelum waktu mulai → **Akan Datang**
-- Sedang dalam rentang tanggal dan jam → **Berlangsung** (jika jam kosong, berlangsung sepanjang tanggal itu)
+- Sedang dalam rentang tanggal dan jam → **Berlangsung**
 - Sudah lewat → **Selesai**
 
-Dengan begitu tidak perlu tombol atau penjadwal untuk mengubah status.
+Realisasi biaya (FR-26) belum ada di tabel ini. Kolomnya ditambahkan saat fitur itu dikerjakan.
 
 ### PARTISIPASI
 RSVP anggota ke event.
@@ -184,24 +217,59 @@ Foto before-after. Satu orang punya paling banyak satu foto sebelum dan satu fot
 
 Kombinasi `event_id`, `diunggah_oleh`, dan `jenis` harus unik.
 
+### NOTIFIKASI
+Notifikasi dalam aplikasi untuk Pusat Notifikasi (FR-08, FR-25).
+
+| Kolom | Tipe | Keterangan |
+|---|---|---|
+| id | uuid (PK) | |
+| user_id | uuid (FK) | Penerima notifikasi |
+| jenis | text | `usulan_disetujui` atau `usulan_ditolak` |
+| judul | text | Contoh: "Usulanmu disetujui" |
+| isi | text | Berisi catatan persetujuan atau alasan penolakan |
+| usulan_id | uuid (FK, boleh kosong) | Tautan ke usulan terkait |
+| event_id | uuid (FK, boleh kosong) | Tautan ke event yang terbit (untuk usulan disetujui) |
+| dibaca | boolean | Default `false`. Dasar lencana notifikasi |
+| dibuat_pada | timestamp | |
+
+**Pengingat H-1 tidak disimpan di tabel ini.** Pengingat dijadwalkan langsung di perangkat saat RSVP dan muncul sebagai notifikasi perangkat.
+
+### Penyimpanan file (bukan tabel)
+
+| Bucket | Isi | Akses |
+|---|---|---|
+| `proposal` | File PDF proposal, maksimal 5 MB | **Privat**: hanya pengaju dan Pengurus |
+| `dokumentasi` | Foto before-after | Dapat dibaca pengguna yang masuk |
+
 ---
 
 ## 3. Aturan Akses per Peran
 
 Aturan ini menegakkan FR-19 di sisi database, bukan hanya di aplikasi.
 
-| Tabel | Anggota | Pengurus |
+| Tabel / Bucket | Anggota | Pengurus |
 |---|---|---|
 | PROFILES | Lihat semua nama. Ubah **hanya nama sendiri**, tidak bisa mengubah `role` | Sama dengan Anggota |
 | KODE_PENGURUS | Tidak ada akses langsung. Pengecekan lewat fungsi saat registrasi | Tidak ada akses langsung |
-| USULAN_EVENT | Buat usulan atas namanya sendiri. Lihat **hanya usulan sendiri** | Lihat semua. Ubah status (setujui atau tolak) |
-| EVENT | Lihat semua | Buat, ubah, dan batalkan. Isi estimasi sampah |
+| USULAN_EVENT | Buat usulan atas namanya sendiri. Lihat **hanya usulan sendiri** | Lihat semua. Perubahan status hanya lewat fungsi setujui dan tolak |
+| EVENT | Lihat semua | Buat, ubah, dan batalkan. Isi estimasi sampah. Event dari usulan hanya dibuat lewat fungsi setujui |
 | PARTISIPASI | Daftar atas namanya sendiri, hanya jika event belum dibatalkan, belum selesai, dan kuota belum penuh. Lihat daftar peserta | Sama dengan Anggota |
 | DOKUMENTASI | Unggah atas namanya sendiri, hanya jika sudah terdaftar di event itu dan event berstatus Berlangsung atau Selesai. Lihat semua | Unggah dan lihat semua |
+| NOTIFIKASI | Baca dan tandai dibaca **hanya milik sendiri**. Tidak bisa membuat notifikasi dari aplikasi | Sama dengan Anggota |
+| Bucket `proposal` | Unggah ke folder miliknya sendiri. Buka hanya file miliknya | Buka semua file |
 
 **Pengecekan Kode Pengurus saat registrasi** dilakukan oleh fungsi di sisi server: jika kode valid, akun dibuat dengan `role = pengurus`; jika kosong, `role = anggota`; jika salah, registrasi ditolak dengan pesan error. Peran tidak boleh ditentukan oleh aplikasi.
 
-**Alur setujui usulan:** saat Pengurus menyetujui, sistem mengubah status usulan menjadi `disetujui` dan membuat satu baris EVENT baru yang menyalin judul, lokasi, dan tanggal dari usulan, mengisi `deskripsi` dari `alasan`, serta mengisi `usulan_id`.
+**Fungsi setujui usulan** (dijalankan sebagai satu kesatuan, berhasil seluruhnya atau tidak sama sekali):
+1. Memastikan pemanggil berperan Pengurus dan usulan masih berstatus `menunggu`.
+2. Mengubah usulan menjadi `disetujui`, mengisi `ditinjau_oleh`, `ditinjau_pada`, dan `catatan_persetujuan`.
+3. Membuat satu baris EVENT dari data Formulir Persetujuan (tanggal, jam mulai dan selesai, kuota, perlengkapan, rencana biaya, sumber dana), dengan judul dan lokasi disalin dari usulan serta `usulan_id` terisi.
+4. Membuat satu baris NOTIFIKASI `usulan_disetujui` untuk pengaju.
+
+**Fungsi tolak usulan** (juga satu kesatuan):
+1. Memastikan pemanggil berperan Pengurus, usulan berstatus `menunggu`, dan alasan penolakan tidak kosong.
+2. Mengubah usulan menjadi `ditolak` beserta `alasan_penolakan`, `ditinjau_oleh`, dan `ditinjau_pada`.
+3. Membuat satu baris NOTIFIKASI `usulan_ditolak` berisi alasannya untuk pengaju.
 
 ---
 
@@ -214,34 +282,45 @@ Aturan ini menegakkan FR-19 di sisi database, bukan hanya di aplikasi.
 | FR-19 | Aturan akses (bagian 3) |
 | FR-03, FR-15 | EVENT |
 | FR-04, FR-07 | USULAN_EVENT |
-| FR-05, FR-06 | USULAN_EVENT, EVENT |
+| FR-05, FR-06 | USULAN_EVENT, NOTIFIKASI (fungsi tolak) |
+| FR-24 | USULAN_EVENT, EVENT, NOTIFIKASI (fungsi setujui) |
+| FR-22 | USULAN_EVENT (`proposal_path`), bucket `proposal` |
+| FR-23 | USULAN_EVENT, EVENT (kolom biaya dan `sumber_dana`) |
+| FR-08, FR-25 | NOTIFIKASI |
 | FR-09, FR-10 | EVENT, PARTISIPASI (jumlah terdaftar) |
 | FR-11 | PARTISIPASI |
-| FR-13 | DOKUMENTASI |
+| FR-12 | Tidak butuh tabel (pengingat dijadwalkan di perangkat) |
+| FR-13 | DOKUMENTASI, bucket `dokumentasi` |
 | FR-14 | EVENT (`estimasi_sampah_kg`) |
 | FR-16 | DOKUMENTASI, EVENT |
 | FR-17 | PROFILES |
-| FR-08, FR-12 | Belum butuh tabel di MVP. Tahap lanjutan bisa menambah tabel NOTIFIKASI |
+| FR-26 | Belum ada. Menambah kolom realisasi biaya di EVENT saat dikerjakan |
 
 ---
 
-## 5. Perubahan dari ERD Lama
+## 5. Riwayat Perubahan Struktur
 
-| ERD lama | ERD baru | Alasan |
-|---|---|---|
-| USER tanpa peran | PROFILES dengan `role` | Sistem Pengurus dan Anggota |
-| Tidak ada tabel usulan | USULAN_EVENT | Alur pengajuan dan persetujuan |
-| Tidak ada kode pengurus | KODE_PENGURUS | FR-18 dan FR-21 |
-| PARTISIPASI punya `status_kehadiran` | Dihapus | PRD hanya mencakup RSVP, tidak ada check-in kehadiran |
-| EVENT punya `status` tersimpan | `dibatalkan` + status tampil dihitung | Tidak perlu penjadwal untuk mengubah status |
-| DOKUMENTASI satu baris berisi foto sebelum dan sesudah | Satu baris per foto dengan `jenis` | Tiap peserta mengunggah fotonya sendiri |
-| GRUP dan relasinya | Dihapus | Fitur Grup ada di Tahap 3, di luar scope |
-| LAPORAN_TITIK | Dihapus | Peta Titik Rawan ada di Tahap 3, di luar scope |
+**Versi 1 (awal):** peran Pengurus dan Anggota, tabel usulan, kode pengurus, status event dihitung otomatis, dokumentasi satu baris per foto.
+
+**Versi 2 (masukan dosen):**
+
+| Perubahan | Alasan |
+|---|---|
+| USULAN_EVENT: tambah `proposal_path`, `proposal_nama_file` | Usulan wajib disertai proposal PDF (FR-22) |
+| USULAN_EVENT dan EVENT: tambah tiga kolom biaya dan `sumber_dana` | Rencana biaya dan sumber dana (FR-23) |
+| USULAN_EVENT: tambah `catatan_persetujuan` | Catatan Pengurus untuk pengaju pada Formulir Persetujuan (FR-24) |
+| EVENT: `jam_mulai` dan `jam_selesai` menjadi wajib | Jam selalu diisi lewat Formulir Persetujuan atau Form Buat Event. Aturan "jam kosong" dicabut |
+| Tabel baru NOTIFIKASI | Pusat Notifikasi (FR-08, FR-25) |
+| Fungsi setujui dan tolak usulan | Perubahan status, pembuatan event, dan pembuatan notifikasi dijalankan sebagai satu kesatuan |
+| Bucket baru `proposal` (privat) | File proposal hanya boleh dibuka pengaju dan Pengurus |
+| Pengingat H-1 tanpa tabel | Dijadwalkan di perangkat saat RSVP |
 
 ---
 
 ## 6. Keputusan Desain
 
-1. **Usulan tidak punya kuota dan jam (DIPUTUSKAN: opsi A).** Form usulan hanya berisi judul, lokasi, tanggal, dan alasan. Event hasil persetujuan dibuat dengan `kuota` dan jam **kosong** (tanpa batas), lalu Pengurus melengkapinya lewat Edit Event. Konsekuensinya, di Detail Event, baris kuota menampilkan "[Terdaftar] peserta" saat kuota kosong, dan baris waktu hanya menampilkan tanggal saat jam kosong. Layar Detail Usulan tidak berubah.
+1. **Event hasil usulan dibuat lewat Formulir Persetujuan.** Jam wajib, kuota boleh kosong (tanpa batas). Aturan lama (kuota dan jam kosong, dilengkapi belakangan) sudah dicabut.
 2. **Status event dihitung, bukan disimpan.** Ini menyederhanakan implementasi, tapi berarti tidak ada tombol "Mulai Event" atau "Selesaikan Event".
 3. **Foto per peserta.** Setiap peserta bisa mengunggah satu foto sebelum dan satu sesudah. Galeri Dampak (Tahap 2) nantinya menampilkan semua foto dari satu event.
+4. **Biaya hanya dicatat.** Tidak ada tabel kas, pembayaran, atau donasi. Rupiah disimpan sebagai bilangan bulat.
+5. **Notifikasi dibuat oleh database, bukan oleh aplikasi**, supaya pengguna tidak bisa memalsukan notifikasi dan aplikasi tidak perlu logika tambahan.

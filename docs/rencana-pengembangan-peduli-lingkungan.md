@@ -2,14 +2,14 @@
 
 Dokumen ini menjembatani PRD, ERD, dan desain Stitch menuju kode Flutter. Tidak ada pembagian peran tetap: semua anggota ikut menulis kode. Pembagian paket kerja bersifat **usulan** dan bisa diubah sesuai kesepakatan kelompok.
 
-**Dokumen acuan:** PRD v0.5, ERD (`erd-peduli-lingkungan.md`), daftar 24 UI (Tahap 1 = 13 layar), desain Stitch.
+**Dokumen acuan:** PRD v0.7, ERD (`erd-peduli-lingkungan.md`), daftar 25 UI (Tahap 1 = 15 layar), desain Stitch.
 
 ---
 
 ## 1. Tech Stack
 
 | Lapisan | Pilihan | Catatan |
-| --- | --- | --- |
+|---|---|---|
 | Aplikasi | **Flutter (Dart)** | Keputusan tim |
 | Database, autentikasi, foto | **Supabase** (PostgreSQL, Auth, Storage) | Keputusan tim |
 | Peta | OpenStreetMap lewat `flutter_map` | Untuk "Pilih di peta". "Buka di peta" cukup membuka tautan eksternal |
@@ -18,12 +18,14 @@ Dokumen ini menjembatani PRD, ERD, dan desain Stitch menuju kode Flutter. Tidak 
 **Paket Flutter yang disarankan** (pakai versi terbaru di pub.dev dan cek kompatibilitasnya sebelum dikunci):
 
 | Kebutuhan | Paket |
-| --- | --- |
+|---|---|
 | Koneksi Supabase | `supabase_flutter` |
 | Navigasi | `go_router` |
 | State management | `provider` (sederhana). Sesuaikan dengan yang diajarkan di mata kuliah, lalu **pilih satu dan pakai seragam** |
 | Font | `google_fonts` (Newsreader dan Source Sans 3) |
 | Ambil foto | `image_picker` |
+| Pilih file PDF proposal | `file_picker` |
+| Pengingat H-1 (notifikasi lokal terjadwal) | `flutter_local_notifications`, beserta paket pendukungnya (misalnya `timezone`). Ikuti dokumentasi paket untuk izin Android dan iOS |
 | Peta | `flutter_map`, `latlong2` |
 | Buka tautan peta | `url_launcher` |
 | Format tanggal Indonesia | `intl` |
@@ -35,7 +37,7 @@ Dokumen ini menjembatani PRD, ERD, dan desain Stitch menuju kode Flutter. Tidak 
 Dipakai di `ThemeData` supaya semua layar seragam.
 
 | Token | Nilai | Dipakai untuk |
-| --- | --- | --- |
+|---|---|---|
 | bone | `#F6F1E7` | Latar layar |
 | cardTint | `#EDE6D6` | Kartu dan panel |
 | forest | `#1F4D3A` | Judul aksen, navigasi aktif, tag aktif |
@@ -61,13 +63,14 @@ lib/
     theme/            token warna, font, ThemeData
     router/           go_router, penjaga akses per peran
     supabase/         inisialisasi klien
-    widgets/          komponen bersama: DateStamp, StatusTag, tombol, kolom form, BottomNav
+    widgets/          komponen bersama: DateStamp, StatusTag, tombol, kolom form, BottomNav, RencanaBiaya, Pilih di peta
   features/
     auth/             splash, login, register
     events/           beranda, daftar event, detail event, form buat/edit event
-    proposals/        form usulan, usulan saya, usulan masuk, detail usulan
+    proposals/        form usulan, usulan saya, usulan masuk, detail usulan, formulir persetujuan
     documentation/    upload dokumentasi
     profile/          profil
+    notifications/    pusat notifikasi, pengingat event
     (tiap fitur: models/, data/ (repository), screens/, widgets/)
 docs/                 PRD, ERD, rencana ini, tangkapan layar desain
 ```
@@ -76,22 +79,23 @@ docs/                 PRD, ERD, rencana ini, tangkapan layar desain
 
 ## 4. Pembagian Paket Kerja (Usulan)
 
-Tidak ada peran tetap. Pekerjaan dibagi menjadi **lima paket** dengan beban yang diusahakan setara, dan setiap anggota memegang satu paket. Bobot dihitung kasar hanya untuk pemerataan: 1 = layar sederhana, 3 = layar dengan banyak logika. Pekerjaan non-layar (database, tema, uji) ikut dihitung.
+Tidak ada peran tetap. Pekerjaan dibagi menjadi **lima paket** dengan beban yang diusahakan setara, dan setiap anggota memegang satu paket. Bobot dihitung kasar hanya untuk pemerataan: 1 = layar sederhana, 3 = layar dengan banyak logika. Pekerjaan non-layar (database, tema, komponen bersama, uji) ikut dihitung.
 
 | Paket | Usulan pemegang | Isi | Layar | Bobot |
-| --- | --- | --- | --- | --- |
-| 1. Backend dan Autentikasi | Rafi | Proyek Supabase, skema dari ERD, aturan akses, fungsi registrasi dan kode pengurus, bucket foto, router dengan penjaga akses per peran | 2 Login, 3 Register | 9 |
-| 2. Fondasi dan Tampilan Utama | Mahsyuri | Proyek Flutter, tema Tanah & Daun, komponen bersama (DateStamp, StatusTag, tombol, kolom form, navigasi bawah) | 1 Splash, 4 Beranda, 7 Profil | 7,5 |
-| 3. Event | Raffa | Pencarian dan daftar event, detail event, RSVP, buat, ubah, dan batalkan event | 5 Daftar Event, 6 Detail Event, 8 Form Buat/Edit Event | 8,5 |
-| 4. Usulan | Andika | Alur usulan dari pengajuan sampai persetujuan (yang otomatis membuat event) atau penolakan | 9 Daftar Usulan Masuk, 10 Detail Usulan, 11 Form Ajukan Usulan, 12 Status Usulan Saya | 8 |
-| 5. Dokumentasi dan Pendukung | Kevin | Unggah foto sebelum dan sesudah, estimasi sampah, komponen "Pilih di peta", rencana uji, dan dokumentasi proyek (PRD, change log, laporan) | 13 Upload Dokumentasi | 8 |
+|---|---|---|---|---|
+| 1. Backend dan Autentikasi | Rafi | Proyek Supabase, skema dari ERD, aturan akses, fungsi registrasi dan kode pengurus (4). Tabel notifikasi, fungsi setujui dan tolak usulan, bucket proposal (3) | 2 Login, 3 Register | 11 |
+| 2. Fondasi dan Tampilan Utama | Mahsyuri | Proyek Flutter, tema Tanah & Daun, komponen bersama (3). Router dengan penjaga akses per peran (1). Komponen "Pilih di peta" (2) | 1 Splash, 4 Beranda (dengan lencana lonceng), 7 Profil | 11 |
+| 3. Event | Raffa | Pencarian dan daftar event, detail event, RSVP, buat, ubah, dan batalkan event, rencana biaya di layar event. Pengingat H-1 lokal setelah RSVP (2) | 5 Daftar Event, 6 Detail Event, 8 Form Buat/Edit Event | 11,5 |
+| 4. Usulan | Andika | Alur usulan dari pengajuan, unggah proposal, sampai persetujuan lewat formulir atau penolakan dengan alasan | 9 Daftar Usulan Masuk, 10 Detail Usulan, 11 Form Ajukan Usulan, 14 Formulir Persetujuan | 12 |
+| 5. Dokumentasi, Notifikasi, dan Pendukung | Kevin | Unggah foto sebelum dan sesudah, estimasi sampah, komponen Rencana Biaya (1,5), Pusat Notifikasi, rencana uji, dan dokumentasi proyek (PRD, change log, laporan) (3) | 12 Status Usulan Saya, 13 Upload Dokumentasi, 15 Pusat Notifikasi | 11,5 |
 
-Rata-rata bobot sekitar 8,2 per orang. Selisih terbesar 1,5 poin, wajar untuk perkiraan kasar. **Nama pemegang hanya usulan**, silakan tukar antar paket selama kelima paket tetap terbagi habis.
+Total sekitar 57 poin, rata-rata 11,4 per orang. Selisih terbesar 1 poin, wajar untuk perkiraan kasar. **Nama pemegang hanya usulan**, silakan tukar antar paket selama kelima paket tetap terbagi habis.
 
 **Ketergantungan antar paket**
-
-- **Paket 1 (Supabase dan router) dan Paket 2 (tema dan komponen bersama) harus selesai lebih dulu** (Fase 0). Paket lain boleh membuat kerangka layarnya sambil menunggu, lalu memasang tema begitu siap.
-- **Komponen "Pilih di peta" (Paket 5)** dibutuhkan layar 8 (Paket 3) dan layar 11 (Paket 4). Sampai komponen itu selesai, kolom lokasi memakai teks saja, karena koordinat boleh kosong di ERD.
+- **Paket 1 (Supabase) dan Paket 2 (tema, komponen bersama, router) harus selesai lebih dulu** (Fase 0). Paket lain boleh membuat kerangka layarnya sambil menunggu, lalu memasang tema begitu siap.
+- **Komponen "Pilih di peta" (Paket 2)** dibutuhkan layar 8 (Paket 3) dan layar 11 (Paket 4). **Komponen Rencana Biaya (Paket 5)** dibutuhkan layar 8, 11, dan 14, dan ditampilkan di layar 6 dan 10. Sampai komponen itu selesai, kolom lokasi memakai teks saja (koordinat boleh kosong di ERD) dan kolom biaya memakai tiga kolom angka sederhana.
+- **Fungsi setujui dan tolak usulan (Paket 1)** dibutuhkan layar 10 dan 14 (Paket 4). Sampai fungsi itu siap, Paket 4 mengerjakan tampilan dengan data contoh.
+- **Pusat Notifikasi (Paket 5)** bergantung pada tabel notifikasi dari Paket 1. Lencana lonceng di layar 4 (Paket 2) membaca tabel yang sama.
 - **Repository:** tiap pemegang paket menulis repository untuk layarnya sendiri di `features/.../data`, mengikuti skema dari Paket 1. Paket 1 menyediakan repository autentikasi sebagai contoh.
 
 **Uji silang tanpa peran khusus:** setiap paket diuji oleh pemegang paket berikutnya sebelum digabung ke cabang utama (Paket 1 diuji pemegang Paket 2, Paket 2 oleh Paket 3, dan seterusnya, Paket 5 diuji pemegang Paket 1). Penguji memakai kriteria "selesai jika" di bagian 5, dan mencoba alur sebagai **Anggota dan Pengurus**.
@@ -105,42 +109,41 @@ Jika dosen menanyakan pembagian kerja, jelaskan bahwa semua anggota menulis kode
 Kerjakan berurutan. Satu fase harus lolos uji sebelum fase berikutnya dimulai.
 
 ### Fase 0: Fondasi
-
 - Repo GitHub, proyek Flutter, struktur folder, `.gitignore` (termasuk file kunci).
-- Proyek Supabase, skema dari ERD, aturan akses.
+- Proyek Supabase, skema dari ERD, aturan akses, bucket `proposal` dan `dokumentasi`.
 - `core/theme` dan komponen bersama (DateStamp, StatusTag, tombol utama).
 
 **Selesai jika:** aplikasi kosong bisa dijalankan di semua laptop anggota, terhubung ke Supabase, dan memakai tema Tanah & Daun.
 
 ### Fase 1: Autentikasi (FR-01, FR-02, FR-18, FR-19, FR-20)
-
 Layar 1, 2, 3, dan tombol Keluar di 7.
 
 **Selesai jika:** pendaftar tanpa kode menjadi Anggota, kode benar menjadi Pengurus, kode salah menampilkan error, dan login serta logout berfungsi. Anggota **tidak bisa** membuka layar Pengurus, termasuk lewat panggilan langsung ke database.
 
-### Fase 2: Event (FR-03, FR-09, FR-10, FR-15)
+### Fase 2: Event (FR-03, FR-09, FR-10, FR-15, FR-23)
+Layar 4, 5, 6, 8 (mode buat dan edit), dialog batalkan, dan komponen Rencana Biaya.
 
-Layar 4, 5, 6, 8 (mode buat dan edit), serta dialog batalkan.
+**Selesai jika:** Pengurus bisa membuat, mengubah, dan membatalkan event, termasuk mengisi rencana biaya (total otomatis) dan sumber dana. Anggota bisa mencari, memfilter, dan melihat detail event beserta rencana biayanya. Status Akan Datang, Berlangsung, Selesai, dan Dibatalkan tampil benar sesuai tanggal dan jam.
 
-**Selesai jika:** Pengurus bisa membuat, mengubah, dan membatalkan event. Anggota bisa mencari, memfilter, dan melihat detail. Status Akan Datang, Berlangsung, Selesai, dan Dibatalkan tampil benar sesuai tanggal dan jam.
+### Fase 3: Usulan (FR-04, FR-05, FR-06, FR-07, FR-22, FR-23, FR-24)
+Layar 9, 10, 11, 12, 14, dialog tolak, dan pemilih file PDF.
 
-### Fase 3: Usulan (FR-04, FR-05, FR-06, FR-07)
-
-Layar 9, 10, 11, 12, dan dialog tolak.
-
-**Selesai jika:** Anggota bisa mengirim usulan. Pengurus bisa menyetujui, yang otomatis membuat event, atau menolak dengan alasan. Anggota melihat status dan alasan penolakan.
+**Selesai jika:** Anggota bisa mengirim usulan lengkap dengan proposal PDF, rencana biaya, dan sumber dana. File yang bukan PDF atau lebih dari 5 MB ditolak dengan pesan error. Pengurus bisa membuka proposal, menolak dengan alasan wajib, atau menyetujui lewat Formulir Persetujuan, yang membuat event sesuai isi formulir. Anggota lain tidak bisa membuka proposal milik orang lain. Anggota melihat status dan alasan penolakan.
 
 ### Fase 4: RSVP dan Dokumentasi (FR-11, FR-13, FR-14)
-
 Tombol daftar di layar 6, layar 13.
 
 **Selesai jika:** Anggota bisa mendaftar dan tidak bisa mendaftar dua kali atau melebihi kuota. Peserta bisa mengunggah foto sebelum dan sesudah. Pengurus bisa mengisi estimasi sampah.
 
-### Fase 5: Penyempurnaan
+### Fase 5: Notifikasi dan Pengingat (FR-08, FR-12, FR-25)
+Layar 15, lencana lonceng di layar 4, dan pengingat lokal setelah RSVP.
 
+**Selesai jika:** setelah usulan disetujui atau ditolak, pengaju menemukan notifikasinya (dengan catatan atau alasan) di Pusat Notifikasi, lencana turun setelah dibuka, dan pengguna hanya melihat notifikasi miliknya. Setelah RSVP, pengingat H-1 terjadwal dan muncul di perangkat, serta layar 6 menampilkan "Pengingat aktif". Keterbatasan yang diterima: pengingat tidak otomatis menyesuaikan jika event diubah atau dibatalkan, dan notifikasi di Pusat Notifikasi hanya terlihat saat aplikasi dibuka.
+
+### Fase 6: Penyempurnaan
 - State kosong, loading, dan error di semua layar daftar.
-- Fitur Medium dan Low yang tersisa: FR-08, FR-12 (notifikasi dan pengingat), FR-16 (galeri dampak), FR-17 (profil).
-- FR-21 (kode sekali pakai) jika waktu memungkinkan.
+- Fitur Low yang tersisa: FR-16 (galeri dampak), FR-17 (profil), dan layar Lupa Password.
+- FR-21 (kode sekali pakai) dan FR-26 (realisasi biaya) hanya jika waktu memungkinkan.
 
 **Selesai jika:** semua FR High dan Medium lolos uji silang.
 
