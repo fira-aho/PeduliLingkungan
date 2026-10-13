@@ -1,7 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'core/supabase/app_config.dart';
+import 'core/supabase/supabase_client.dart';
 import 'core/theme/app_theme.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  await Supabase.initialize(
+    url: AppConfig.supabaseUrl,
+    // ignore: deprecated_member_use
+    anonKey: AppConfig.supabasePublishableKey,
+  );
+
   runApp(const PeduliLingkunganApp());
 }
 
@@ -20,8 +31,43 @@ class PeduliLingkunganApp extends StatelessWidget {
 }
 
 // TODO: Halaman ThemePreviewPage ini hanya untuk pratinjau tema sementara (Fase 0) dan akan dihapus saat pengembangan layar utama dimulai.
-class ThemePreviewPage extends StatelessWidget {
+class ThemePreviewPage extends StatefulWidget {
   const ThemePreviewPage({super.key});
+
+  @override
+  State<ThemePreviewPage> createState() => _ThemePreviewPageState();
+}
+
+class _ThemePreviewPageState extends State<ThemePreviewPage> {
+  String? _connectionStatus;
+  bool _isLoading = false;
+
+  // TODO: Metode dan tombol 'Tes koneksi Supabase' ini hanya untuk pengujian sementara dan akan dihapus.
+  Future<void> _testSupabaseConnection() async {
+    setState(() {
+      _isLoading = true;
+      _connectionStatus = null;
+    });
+
+    try {
+      await supabase.rpc('cek_kode_pengurus', params: {'p_kode': 'tes'});
+      if (!mounted) return;
+      setState(() {
+        _connectionStatus = 'Terhubung ke Supabase';
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _connectionStatus = e.toString();
+      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -61,6 +107,31 @@ class ThemePreviewPage extends StatelessWidget {
                 onPressed: () {},
                 child: const Text('Aksi Sekunder'),
               ),
+              const SizedBox(height: 16),
+              // TODO: Tombol 'Tes koneksi Supabase' ini hanya untuk pengujian sementara dan akan dihapus.
+              OutlinedButton(
+                onPressed: _isLoading ? null : _testSupabaseConnection,
+                child: _isLoading
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Tes koneksi Supabase'),
+              ),
+              if (_connectionStatus != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  _connectionStatus!,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: _connectionStatus == 'Terhubung ke Supabase'
+                        ? Colors.green
+                        : Theme.of(context).colorScheme.error,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -68,3 +139,4 @@ class ThemePreviewPage extends StatelessWidget {
     );
   }
 }
+
