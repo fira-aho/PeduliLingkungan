@@ -1,0 +1,140 @@
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_text_styles.dart';
+import '../data/auth_controller.dart';
+import '../models/peran_pengguna.dart';
+import 'login_screen.dart';
+
+// TODO: AuthGate dan BerandaSementara ini bersifat sementara untuk Fase 1 dan akan diganti oleh router (go_router) serta layar Beranda utama dari paket lain.
+class AuthGate extends StatelessWidget {
+  const AuthGate({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final authController = context.watch<AuthController>();
+
+    // Jika sedang memuat status/profil saat belum login
+    if (authController.isLoading && !authController.isLoggedIn) {
+      return const Scaffold(
+        backgroundColor: AppColors.bone,
+        body: Center(
+          child: CircularProgressIndicator(color: AppColors.forest),
+        ),
+      );
+    }
+
+    if (!authController.isLoggedIn) {
+      return const LoginScreen();
+    }
+
+    // Jika sudah login tetapi profil belum selesai dimuat
+    if (authController.profil == null && authController.isLoading) {
+      return const Scaffold(
+        backgroundColor: AppColors.bone,
+        body: Center(
+          child: CircularProgressIndicator(color: AppColors.forest),
+        ),
+      );
+    }
+
+    return const BerandaSementara();
+  }
+}
+
+// TODO: Halaman BerandaSementara ini hanya untuk pengujian alur autentikasi dan akan digantikan oleh layar Beranda asli dari paket lain.
+class BerandaSementara extends StatelessWidget {
+  const BerandaSementara({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final authController = context.watch<AuthController>();
+    final profil = authController.profil;
+    final nama = profil?.namaLengkap.isNotEmpty == true
+        ? profil!.namaLengkap
+        : 'Pengguna';
+    final peranTeks = profil?.peran == PeranPengguna.pengurus
+        ? 'Pengurus'
+        : 'Anggota';
+
+    return Scaffold(
+      backgroundColor: AppColors.bone,
+      appBar: AppBar(
+        title: const Text('Peduli Lingkungan'),
+      ),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: Padding(
+              padding: const EdgeInsets.all(24.0),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(
+                    decoration: BoxDecoration(
+                      color: AppColors.cardTint,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: AppColors.border.withValues(alpha: 0.3),
+                      ),
+                    ),
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      children: [
+                        const Icon(
+                          Icons.account_circle_outlined,
+                          size: 64,
+                          color: AppColors.forest,
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          nama,
+                          textAlign: TextAlign.center,
+                          style: AppTextStyles.headlineSmall,
+                        ),
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: profil?.peran == PeranPengguna.pengurus
+                                ? AppColors.terracotta.withValues(alpha: 0.15)
+                                : AppColors.forest.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            peranTeks,
+                            style: GoogleFonts.sourceSans3(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                              color: profil?.peran == PeranPengguna.pengurus
+                                  ? AppColors.terracotta
+                                  : AppColors.forest,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 32),
+                  OutlinedButton.icon(
+                    onPressed: authController.isLoading
+                        ? null
+                        : () => authController.keluar(),
+                    icon: const Icon(Icons.logout),
+                    label: const Text('Keluar'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
