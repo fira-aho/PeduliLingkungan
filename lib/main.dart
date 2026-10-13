@@ -5,6 +5,7 @@ import 'core/supabase/app_config.dart';
 import 'core/supabase/supabase_client.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/data/auth_controller.dart';
+import 'features/auth/screens/auth_gate.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -29,7 +30,7 @@ class PeduliLingkunganApp extends StatelessWidget {
         title: 'Peduli Lingkungan',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.lightTheme,
-        home: const ThemePreviewPage(),
+        home: const AuthGate(),
       ),
     );
   }
