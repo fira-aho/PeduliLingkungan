@@ -51,3 +51,7 @@ app.*.map.json
 env.json
 .env
 *.env
+
+# Berkas uji pribadi tiap anggota, jangan di-commit
+# main_dev_rafi.dart, main_dev_mahsyuri.dart, main_dev_raffa.dart, main_dev_andika.dart, main_dev_kevin.dart
+lib/dev/
