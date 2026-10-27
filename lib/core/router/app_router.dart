@@ -1,0 +1,108 @@
+import 'package:go_router/go_router.dart';
+import '../../features/auth/data/auth_controller.dart';
+import '../../features/auth/screens/login_screen.dart';
+import '../../features/auth/screens/register_screen.dart';
+import '../../features/auth/screens/splash_screen.dart';
+import '../../features/events/screens/beranda_screen.dart';
+import '../../features/profile/screens/profil_screen.dart';
+import 'aturan_akses.dart';
+import 'kerangka_utama.dart';
+import 'layar_sementara.dart';
+
+/// Membuat router aplikasi. Panggil sekali saja, lalu simpan hasilnya (jangan di dalam build).
+/// Router memeriksa ulang akses setiap kali [auth] berubah (login, logout, profil termuat).
+GoRouter buatRouter(AuthController auth) {
+  return GoRouter(
+    initialLocation: Rute.splash,
+    refreshListenable: auth,
+    redirect: (context, state) => tentukanRedirect(
+      lokasi: state.matchedLocation,
+      sudahMasuk: auth.isLoggedIn,
+      peran: auth.profil?.peran,
+    ),
+    routes: [
+      GoRoute(
+        path: Rute.splash,
+        builder: (context, state) => const SplashScreen(),
+      ),
+      GoRoute(
+        path: Rute.masuk,
+        builder: (context, state) => const LoginScreen(),
+      ),
+      GoRoute(
+        path: Rute.daftar,
+        builder: (context, state) => const RegisterScreen(),
+      ),
+
+      // Layar penuh tanpa navigasi bawah. Ditaruh sebelum shell supaya /event/buat tidak terbaca sebagai /event/:id.
+      GoRoute(
+        path: Rute.buatEvent,
+        builder: (context, state) =>
+            const LayarSementara(judul: 'Buat Event', pemilik: 'Paket 3 (Event)'),
+      ),
+      GoRoute(
+        path: Rute.ajukanUsulan,
+        builder: (context, state) => const LayarSementara(
+            judul: 'Ajukan Usulan Event', pemilik: 'Paket 4 (Usulan)'),
+      ),
+      GoRoute(
+        path: Rute.notifikasi,
+        builder: (context, state) => const LayarSementara(
+            judul: 'Notifikasi', pemilik: 'Paket 5 (Notifikasi)'),
+      ),
+
+      // Empat tab utama. Urutan cabang sama dengan urutan tab di AppBottomNav.
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, shell) => KerangkaUtama(shell: shell),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Rute.beranda,
+                builder: (context, state) => const BerandaScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Rute.event,
+                builder: (context, state) => const LayarSementara(
+                    judul: 'Event', pemilik: 'Paket 3 (Event)'),
+                routes: [
+                  GoRoute(
+                    path: ':id',
+                    builder: (context, state) => const LayarSementara(
+                        judul: 'Detail Event', pemilik: 'Paket 3 (Event)'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Rute.usulanSaya,
+                builder: (context, state) => const LayarSementara(
+                    judul: 'Usulan Saya', pemilik: 'Paket 5 (Usulan Saya)'),
+              ),
+              GoRoute(
+                path: Rute.usulanMasuk,
+                builder: (context, state) => const LayarSementara(
+                    judul: 'Usulan Masuk', pemilik: 'Paket 4 (Usulan)'),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Rute.profil,
+                builder: (context, state) => const ProfilScreen(),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ],
+  );
+}
