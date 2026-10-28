@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 import '../../features/auth/data/auth_controller.dart';
 import '../../features/auth/screens/login_screen.dart';
@@ -9,14 +11,23 @@ import 'aturan_akses.dart';
 import 'kerangka_utama.dart';
 import 'layar_sementara.dart';
 
+/// Waktu tampil minimal Splash setiap kali aplikasi dibuka.
+const lamaSplashMinimal = Duration(milliseconds: 1500);
+
 /// Membuat router aplikasi. Panggil sekali saja, lalu simpan hasilnya (jangan di dalam build).
-/// Router memeriksa ulang akses setiap kali [auth] berubah (login, logout, profil termuat).
+/// Router memeriksa ulang akses setiap kali [auth] berubah (login, logout, profil termuat)
+/// dan saat waktu tampil minimal Splash habis.
 GoRouter buatRouter(AuthController auth) {
+  // Router hidup selama aplikasi berjalan, jadi penanda dan timer ini tidak perlu dibersihkan.
+  final splashSelesai = ValueNotifier<bool>(false);
+  Timer(lamaSplashMinimal, () => splashSelesai.value = true);
+
   return GoRouter(
     initialLocation: Rute.splash,
-    refreshListenable: auth,
+    refreshListenable: Listenable.merge([auth, splashSelesai]),
     redirect: (context, state) => tentukanRedirect(
       lokasi: state.matchedLocation,
+      splashSelesai: splashSelesai.value,
       sudahMasuk: auth.isLoggedIn,
       peran: auth.profil?.peran,
     ),
