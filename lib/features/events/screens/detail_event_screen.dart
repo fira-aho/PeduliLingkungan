@@ -1,0 +1,889 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/date_stamp.dart';
+import '../../../core/widgets/status_tag.dart';
+import '../../../core/widgets/tombol_utama.dart';
+import '../../auth/data/auth_controller.dart';
+import '../data/event_repository.dart';
+import '../models/event_model.dart';
+import '../models/partisipasi_model.dart';
+import 'form_event_screen.dart';
+
+/// Screen 6: Detail Event
+///
+/// Menampilkan informasi lengkap sebuah event (waktu, lokasi, kuota, rencana biaya,
+/// sumber dana, daftar peserta, tombol RSVP, dan edit/batalkan untuk Pengurus).
+class DetailEventScreen extends StatefulWidget {
+  final String eventId;
+  final EventRepository? repository;
+
+  const DetailEventScreen({
+    super.key,
+    required this.eventId,
+    this.repository,
+  });
+
+  @override
+  State<DetailEventScreen> createState() => _DetailEventScreenState();
+}
+
+class _DetailEventScreenState extends State<DetailEventScreen> {
+  late final EventRepository _repository;
+
+  EventModel? _event;
+  List<PartisipasiModel> _pesertaList = [];
+  bool _isLoading = true;
+  bool _isActionLoading = false;
+  String? _errorMessage;
+
+  final NumberFormat _currencyFormat = NumberFormat.currency(
+    locale: 'id_ID',
+    symbol: 'Rp ',
+    decimalDigits: 0,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _repository = widget.repository ?? EventRepository();
+    _loadEventDetail();
+  }
+
+  Future<void> _loadEventDetail() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final auth = context.read<AuthController>();
+      final currentUserId = auth.profil?.id;
+
+      final event = await _repository.getEventDetail(
+        widget.eventId,
+        currentUserId: currentUserId,
+      );
+
+      final peserta = await _repository.getPesertaEvent(widget.eventId);
+
+      if (!mounted) return;
+      setState(() {
+        _event = event;
+        _pesertaList = peserta;
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = e.toString();
+        _isLoading = false;
+      });
+    }
+  }
+
+  Future<void> _rsvpEvent() async {
+    final auth = context.read<AuthController>();
+    final currentUserId = auth.profil?.id;
+
+    if (currentUserId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Silakan masuk terlebih dahulu.')),
+      );
+      return;
+    }
+
+    setState(() {
+      _isActionLoading = true;
+    });
+
+    try {
+      await _repository.rsvpEvent(
+        eventId: widget.eventId,
+        userId: currentUserId,
+      );
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Berhasil mendaftar ke event! Pengingat H-1 aktif.'),
+          backgroundColor: AppColors.forest,
+        ),
+      );
+
+      await _loadEventDetail();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString()),
+          backgroundColor: AppColors.brick,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isActionLoading = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _batalRsvpEvent() async {
+    final auth = context.read<AuthController>();
+    final currentUserId = auth.profil?.id;
+
+    if (currentUserId == null) return;
+
+    final konfirmasi = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Batalkan Pendaftaran?'),
+        content: const Text(
+          'Apakah kamu yakin ingin membatalkan keikutsertaanmu pada kegiatan ini?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Tidak'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.brick,
+              foregroundColor: AppColors.bone,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Ya, Batalkan'),
+          ),
+        ],
+      ),
+    );
+
+    if (konfirmasi != true) return;
+
+    setState(() {
+      _isActionLoading = true;
+    });
+
+    try {
+      await _repository.batalRsvpEvent(
+        eventId: widget.eventId,
+        userId: currentUserId,
+      );
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Pendaftaranmu telah dibatalkan.')),
+      );
+
+      await _loadEventDetail();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString()),
+          backgroundColor: AppColors.brick,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isActionLoading = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _batalkanEvent() async {
+    final konfirmasi = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Batalkan Event Ini?'),
+        content: const Text(
+          'Tindakan ini akan menandai event sebagai "Dibatalkan". Seluruh peserta tidak dapat lagi mendaftar atau mengunggah dokumentasi.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Kembali'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.brick,
+              foregroundColor: AppColors.bone,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Ya, Batalkan Event'),
+          ),
+        ],
+      ),
+    );
+
+    if (konfirmasi != true) return;
+
+    setState(() {
+      _isActionLoading = true;
+    });
+
+    try {
+      await _repository.batalkanEvent(widget.eventId);
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Event berhasil dibatalkan.'),
+          backgroundColor: AppColors.brick,
+        ),
+      );
+
+      await _loadEventDetail();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString()),
+          backgroundColor: AppColors.brick,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isActionLoading = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _bukaDiPeta(double lat, double lng) async {
+    final uri = Uri.parse('https://www.google.com/maps/search/?api=1&query=$lat,$lng');
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } else {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Tidak dapat membuka aplikasi peta.')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final auth = context.watch<AuthController>();
+    final isPengurus = auth.isPengurus;
+
+    if (_isLoading) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Detail Event')),
+        body: const Center(
+          child: CircularProgressIndicator(color: AppColors.forest),
+        ),
+      );
+    }
+
+    if (_errorMessage != null || _event == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Detail Event')),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24.0),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.error_outline, size: 48, color: AppColors.brick),
+                const SizedBox(height: 12),
+                Text('Gagal Memuat Event', style: AppTextStyles.headlineSmall),
+                const SizedBox(height: 6),
+                Text(
+                  _errorMessage ?? 'Data event tidak ditemukan.',
+                  textAlign: TextAlign.center,
+                  style: AppTextStyles.bodyMedium.copyWith(color: AppColors.muted),
+                ),
+                const SizedBox(height: 16),
+                TombolUtama(label: 'Coba Lagi', onPressed: _loadEventDetail),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    final event = _event!;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Detail Event'),
+        actions: [
+          if (isPengurus && !event.dibatalkan)
+            PopupMenuButton<String>(
+              onSelected: (val) async {
+                if (val == 'edit') {
+                  final result = await Navigator.of(context).push<bool>(
+                    MaterialPageRoute(
+                      builder: (_) => FormEventScreen(eventToEdit: event),
+                    ),
+                  );
+                  if (result == true) {
+                    _loadEventDetail();
+                  }
+                } else if (val == 'batal') {
+                  _batalkanEvent();
+                }
+              },
+              itemBuilder: (context) => [
+                const PopupMenuItem(
+                  value: 'edit',
+                  child: Row(
+                    children: [
+                      Icon(Icons.edit_outlined, size: 20),
+                      SizedBox(width: 8),
+                      Text('Ubah Event'),
+                    ],
+                  ),
+                ),
+                const PopupMenuItem(
+                  value: 'batal',
+                  child: Row(
+                    children: [
+                      Icon(Icons.cancel_outlined, size: 20, color: AppColors.brick),
+                      SizedBox(width: 8),
+                      Text('Batalkan Event', style: TextStyle(color: AppColors.brick)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+        ],
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Status dan Penanda Terdaftar
+            Row(
+              children: [
+                StatusTag(jenis: event.status),
+                const Spacer(),
+                if (event.isUserTerdaftar)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: AppColors.cardTint,
+                      borderRadius: BorderRadius.circular(AppRadius.statusTag),
+                      border: Border.all(color: AppColors.forest.withValues(alpha: 0.5)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.check_circle, size: 14, color: AppColors.forest),
+                        const SizedBox(width: 4),
+                        Text(
+                          'Kamu Terdaftar',
+                          style: AppTextStyles.labelStamp.copyWith(
+                            color: AppColors.forest,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
+
+            // Judul Event & Pembuat
+            Text(event.judul, style: AppTextStyles.headlineMedium),
+            if (event.namaPembuat != null && event.namaPembuat!.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                'Dibuat oleh ${event.namaPembuat}',
+                style: AppTextStyles.bodySmall.copyWith(color: AppColors.muted),
+              ),
+            ],
+            const SizedBox(height: 20),
+
+            // Banner Dibatalkan jika event dibatalkan
+            if (event.dibatalkan) ...[
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.brick.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(AppRadius.card),
+                  border: Border.all(color: AppColors.brick.withValues(alpha: 0.4)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.cancel, color: AppColors.brick, size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Event ini telah dibatalkan oleh Pengurus.',
+                        style: AppTextStyles.bodyMedium.copyWith(
+                          color: AppColors.brick,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
+            ],
+
+            // Penanda Pengingat Aktif (FR-12)
+            if (event.isUserTerdaftar && !event.dibatalkan) ...[
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.cardTint,
+                  borderRadius: BorderRadius.circular(AppRadius.card),
+                  border: Border.all(color: AppColors.forest.withValues(alpha: 0.3)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.notifications_active_outlined,
+                        color: AppColors.forest, size: 20),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Pengingat Aktif',
+                            style: AppTextStyles.labelStamp.copyWith(
+                              color: AppColors.forest,
+                              fontSize: 12,
+                            ),
+                          ),
+                          Text(
+                            'Kamu akan menerima notifikasi pengingat pada H-1 sebelum kegiatan dimulai.',
+                            style: AppTextStyles.bodySmall.copyWith(
+                              color: AppColors.ink,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
+            ],
+
+            // Kartu Waktu & Titik Kumpul
+            _buildSectionCard(
+              title: 'Waktu & Lokasi',
+              child: Column(
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      DateStamp(tanggal: event.tanggal, besar: false),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              DateFormat('EEEE, d MMMM yyyy', 'id_ID').format(event.tanggal),
+                              style: AppTextStyles.headlineSmall.copyWith(fontSize: 16),
+                            ),
+                            const SizedBox(height: 4),
+                            Row(
+                              children: [
+                                const Icon(Icons.schedule, size: 16, color: AppColors.muted),
+                                const SizedBox(width: 4),
+                                Text(event.rentangJam, style: AppTextStyles.bodyMedium),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Container(height: 1, color: AppColors.border.withValues(alpha: 0.2)),
+                  const SizedBox(height: 14),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(Icons.location_on_outlined, size: 20, color: AppColors.forest),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Titik Kumpul / Lokasi',
+                              style: AppTextStyles.labelStamp.copyWith(color: AppColors.muted),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(event.lokasiTeks, style: AppTextStyles.bodyMedium),
+                            if (event.lat != null && event.lng != null) ...[
+                              const SizedBox(height: 8),
+                              OutlinedButton.icon(
+                                onPressed: () => _bukaDiPeta(event.lat!, event.lng!),
+                                icon: const Icon(Icons.map_outlined, size: 16),
+                                label: const Text('Buka di Peta'),
+                                style: OutlinedButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                  side: const BorderSide(color: AppColors.forest),
+                                  foregroundColor: AppColors.forest,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // Deskripsi Kegiatan
+            if (event.deskripsi.isNotEmpty) ...[
+              _buildSectionCard(
+                title: 'Deskripsi Kegiatan',
+                child: Text(
+                  event.deskripsi,
+                  style: AppTextStyles.bodyMedium.copyWith(height: 1.5),
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
+
+            // Perlengkapan yang Perlu Dibawa
+            if (event.perlengkapan != null && event.perlengkapan!.trim().isNotEmpty) ...[
+              _buildSectionCard(
+                title: 'Perlengkapan yang Disarankan',
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(Icons.backpack_outlined, size: 20, color: AppColors.forest),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        event.perlengkapan!,
+                        style: AppTextStyles.bodyMedium.copyWith(height: 1.4),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
+
+            // Rencana Biaya & Sumber Dana (FR-23)
+            _buildSectionCard(
+              title: 'Rencana Biaya & Sumber Dana',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildBiayaRow('Biaya Peralatan', event.biayaPeralatan),
+                  const SizedBox(height: 6),
+                  _buildBiayaRow('Biaya Konsumsi', event.biayaKonsumsi),
+                  const SizedBox(height: 6),
+                  _buildBiayaRow('Biaya Lainnya', event.biayaLainnya),
+                  const SizedBox(height: 10),
+                  Container(height: 1, color: AppColors.border.withValues(alpha: 0.3)),
+                  const SizedBox(height: 10),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Total Rencana Biaya',
+                        style: AppTextStyles.bodyMedium.copyWith(fontWeight: FontWeight.bold),
+                      ),
+                      Text(
+                        _currencyFormat.format(event.totalBiaya),
+                        style: AppTextStyles.headlineSmall.copyWith(
+                          color: AppColors.forest,
+                          fontSize: 16,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      const Icon(Icons.account_balance_wallet_outlined,
+                          size: 16, color: AppColors.muted),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Sumber Dana: ${event.labelSumberDana}',
+                        style: AppTextStyles.bodySmall.copyWith(
+                          color: AppColors.ink,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // Titik Masuk Dokumentasi Dampak (FR-13, FR-14)
+            if (event.bisaUploadDokumentasi) ...[
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: AppColors.cardTint,
+                  borderRadius: BorderRadius.circular(AppRadius.card),
+                  border: Border.all(color: AppColors.forest.withValues(alpha: 0.3)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.photo_library_outlined, color: AppColors.forest, size: 22),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Dokumentasi Dampak',
+                          style: AppTextStyles.headlineSmall.copyWith(fontSize: 16),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      event.status == JenisStatus.berlangsung
+                          ? 'Kegiatan sedang berlangsung! Peserta dan Pengurus dapat mengunggah foto sebelum dan sesudah kegiatan.'
+                          : 'Kegiatan telah selesai! Bagikan bukti dampak before-after aksi bersih-bersih lingkungan ini.',
+                      style: AppTextStyles.bodySmall,
+                    ),
+                    const SizedBox(height: 12),
+                    if (event.isUserTerdaftar || isPengurus)
+                      TombolUtama(
+                        label: 'Unggah Dokumentasi',
+                        ikonAwal: Icons.cloud_upload_outlined,
+                        onPressed: () {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Fitur Upload Dokumentasi dikerjakan oleh Paket 5.',
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
+
+            // Daftar Peserta & Kuota (FR-10, FR-11)
+            _buildSectionCard(
+              title: 'Peserta Kegiatan',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(event.teksPeserta, style: AppTextStyles.bodyMedium),
+                      if (event.isPenuh)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: AppColors.brick.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(AppRadius.statusTag),
+                          ),
+                          child: Text(
+                            'KUOTA PENUH',
+                            style: AppTextStyles.labelStamp.copyWith(
+                              color: AppColors.brick,
+                              fontSize: 10,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  if (_pesertaList.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Text(
+                        'Belum ada peserta yang mendaftar. Jadilah orang pertama!',
+                        style: AppTextStyles.bodySmall.copyWith(color: AppColors.muted),
+                      ),
+                    )
+                  else
+                    ListView.separated(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: _pesertaList.length,
+                      separatorBuilder: (context, index) => const Divider(height: 12),
+                      itemBuilder: (context, idx) {
+                        final p = _pesertaList[idx];
+                        final isSaya = p.userId == auth.profil?.id;
+                        return Row(
+                          children: [
+                            CircleAvatar(
+                              radius: 14,
+                              backgroundColor: AppColors.cardTint,
+                              child: Text(
+                                (p.namaUser?.isNotEmpty == true
+                                        ? p.namaUser![0]
+                                        : 'U')
+                                    .toUpperCase(),
+                                style: AppTextStyles.labelStamp.copyWith(
+                                  color: AppColors.forest,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                p.namaUser ?? 'Pengguna',
+                                style: AppTextStyles.bodyMedium.copyWith(
+                                  fontWeight: isSaya ? FontWeight.bold : FontWeight.normal,
+                                ),
+                              ),
+                            ),
+                            if (isSaya)
+                              Text(
+                                '(Kamu)',
+                                style: AppTextStyles.bodySmall.copyWith(
+                                  color: AppColors.forest,
+                                ),
+                              ),
+                          ],
+                        );
+                      },
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 32),
+
+            // Tombol Aksi Utama di Bagian Bawah
+            _buildBottomActionButton(context, event, isPengurus),
+            const SizedBox(height: 24),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSectionCard({
+    required String title,
+    required Widget child,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.bone,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: AppColors.border.withValues(alpha: 0.3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: AppTextStyles.headlineSmall.copyWith(fontSize: 16)),
+          const SizedBox(height: 12),
+          child,
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBiayaRow(String label, int biaya) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(label, style: AppTextStyles.bodySmall.copyWith(color: AppColors.ink)),
+        Text(_currencyFormat.format(biaya), style: AppTextStyles.bodyMedium),
+      ],
+    );
+  }
+
+  Widget _buildBottomActionButton(
+    BuildContext context,
+    EventModel event,
+    bool isPengurus,
+  ) {
+    if (_isActionLoading) {
+      return const Center(
+        child: CircularProgressIndicator(color: AppColors.forest),
+      );
+    }
+
+    if (event.dibatalkan) {
+      return const SizedBox.shrink();
+    }
+
+    // Aksi untuk Anggota
+    if (!isPengurus) {
+      if (event.isUserTerdaftar) {
+        return OutlinedButton.icon(
+          onPressed: _batalRsvpEvent,
+          icon: const Icon(Icons.person_remove_outlined, color: AppColors.brick),
+          label: const Text('Batalkan Pendaftaran'),
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(48),
+            side: const BorderSide(color: AppColors.brick),
+            foregroundColor: AppColors.brick,
+          ),
+        );
+      } else {
+        final canRegister = event.bisaDaftar;
+        return TombolUtama(
+          label: event.isPenuh
+              ? 'Kuota Penuh'
+              : event.status != JenisStatus.akanDatang
+                  ? 'Pendaftaran Ditutup'
+                  : 'Daftar Kegiatan (RSVP)',
+          ikonAwal: Icons.how_to_reg_outlined,
+          onPressed: canRegister ? _rsvpEvent : null,
+        );
+      }
+    }
+
+    // Aksi untuk Pengurus / Admin
+    return Row(
+      children: [
+        Expanded(
+          child: OutlinedButton.icon(
+            onPressed: _batalkanEvent,
+            icon: const Icon(Icons.cancel_outlined, color: AppColors.brick),
+            label: const Text('Batalkan'),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(48),
+              side: const BorderSide(color: AppColors.brick),
+              foregroundColor: AppColors.brick,
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: TombolUtama(
+            label: 'Ubah Event',
+            ikonAwal: Icons.edit_outlined,
+            onPressed: () async {
+              final result = await Navigator.of(context).push<bool>(
+                MaterialPageRoute(
+                  builder: (_) => FormEventScreen(eventToEdit: event),
+                ),
+              );
+              if (result == true) {
+                _loadEventDetail();
+              }
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
