@@ -37,8 +37,16 @@ class AuthController extends ChangeNotifier {
   /// Status apakah ada pengguna yang sedang login di Supabase.
   bool get isLoggedIn => _client.auth.currentUser != null;
 
-  /// Status apakah pengguna yang login memiliki peran Pengurus.
-  bool get isPengurus => _profil?.peran == PeranPengguna.pengurus;
+  /// Status apakah pengguna yang login memiliki peran Pengurus **atau Admin**.
+  /// Sesuai ERD versi 3: Admin memiliki seluruh hak Pengurus.
+  /// Gunakan getter ini untuk semua pengecekan hak Pengurus (buat/ubah/batalkan event, dll.).
+  bool get isPengurus =>
+      _profil?.peran == PeranPengguna.pengurus ||
+      _profil?.peran == PeranPengguna.admin;
+
+  /// Status apakah pengguna yang login memiliki peran Admin saja.
+  /// Gunakan hanya untuk fitur eksklusif Admin (layar Kelola Pengguna, fungsi ubah_peran).
+  bool get isAdmin => _profil?.peran == PeranPengguna.admin;
 
   /// Status apakah pengguna yang login memiliki peran Anggota.
   bool get isAnggota => _profil?.peran == PeranPengguna.anggota;

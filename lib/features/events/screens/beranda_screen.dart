@@ -9,7 +9,6 @@ import '../../../core/widgets/date_stamp.dart';
 import '../../../core/widgets/status_tag.dart';
 import '../../../core/widgets/tombol_utama.dart';
 import '../../auth/data/auth_controller.dart';
-import '../../auth/models/peran_pengguna.dart';
 import '../data/event_repository.dart';
 import '../models/event_model.dart';
 
@@ -72,10 +71,10 @@ class _BerandaScreenState extends State<BerandaScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final profil = context.watch<AuthController>().profil;
-    final pengurus = profil?.peran == PeranPengguna.pengurus;
+    final auth = context.watch<AuthController>();
+    final pengurus = auth.isPengurus; // mencakup Pengurus dan Admin (ERD v3)
     final namaDepan =
-        (profil?.namaLengkap.trim().split(RegExp(r'\s+')).first) ?? '';
+        (auth.profil?.namaLengkap.trim().split(RegExp(r'\s+')).first) ?? '';
 
     // Anggota: event pertama yang akan datang/berlangsung tampil di kartu sorotan, sisanya di daftar.
     final eventAktif = _events.where((e) => !e.dibatalkan).toList();
