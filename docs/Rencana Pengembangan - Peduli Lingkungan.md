@@ -1,214 +1,376 @@
-# Rencana Pengembangan: Peduli Lingkungan
+# ERD dan Struktur Data: Peduli Lingkungan
 
-Dokumen ini menjembatani PRD, ERD, dan desain Stitch menuju kode Flutter. Tidak ada pembagian peran tetap: semua anggota ikut menulis kode. Pembagian paket kerja bersifat **usulan** dan bisa diubah sesuai kesepakatan kelompok.
+Dokumen ini disesuaikan dengan **PRD v0.9**: peran Anggota, Pengurus, dan Admin (promosi peran oleh Admin), alur usulan dengan proposal dan rencana biaya, formulir persetujuan, notifikasi, dan dokumentasi dampak.
 
-**Dokumen acuan:** PRD v0.7, ERD (`erd-peduli-lingkungan.md`), daftar 25 UI (Tahap 1 = 15 layar), desain Stitch.
-
----
-
-## 1. Tech Stack
-
-| Lapisan | Pilihan | Catatan |
-| --- | --- | --- |
-| Aplikasi | **Flutter (Dart)** | Keputusan tim |
-| Database, autentikasi, foto | **Supabase** (PostgreSQL, Auth, Storage) | Keputusan tim |
-| Peta | OpenStreetMap lewat `flutter_map` | Untuk "Pilih di peta". "Buka di peta" cukup membuka tautan eksternal |
-| Kontrol versi | GitHub | Satu repo bersama |
-
-**Paket Flutter yang disarankan** (pakai versi terbaru di pub.dev dan cek kompatibilitasnya sebelum dikunci):
-
-| Kebutuhan | Paket |
-| --- | --- |
-| Koneksi Supabase | `supabase_flutter` |
-| Navigasi | `go_router` |
-| State management | `provider` (sederhana). Sesuaikan dengan yang diajarkan di mata kuliah, lalu **pilih satu dan pakai seragam** |
-| Font | `google_fonts` (Newsreader dan Source Sans 3) |
-| Ambil foto | `image_picker` |
-| Pilih file PDF proposal | `file_picker` |
-| Pengingat H-1 (notifikasi lokal terjadwal) | `flutter_local_notifications`, beserta paket pendukungnya (misalnya `timezone`). Ikuti dokumentasi paket untuk izin Android dan iOS |
-| Peta | `flutter_map`, `latlong2` |
-| Buka tautan peta | `url_launcher` |
-| Format tanggal Indonesia | `intl` |
+**Backend:** Supabase (PostgreSQL), keputusan tim. Struktur tabel tidak bergantung pada bahasa aplikasi (Flutter).
 
 ---
 
-## 2. Token Desain (dari Stitch, arah Tanah & Daun)
+## 1. Diagram ERD
 
-Dipakai di `ThemeData` supaya semua layar seragam.
+```mermaid
+erDiagram
+    PROFILES ||--o{ USULAN_EVENT : "mengajukan"
+    PROFILES ||--o{ USULAN_EVENT : "meninjau"
+    PROFILES ||--o{ EVENT : "membuat"
+    PROFILES ||--o{ PARTISIPASI : "mengikuti"
+    PROFILES ||--o{ DOKUMENTASI : "mengunggah"
+    PROFILES ||--o{ NOTIFIKASI : "menerima"
+    EVENT ||--o{ PARTISIPASI : "memiliki"
+    EVENT ||--o{ DOKUMENTASI : "memiliki"
+    USULAN_EVENT |o--o| EVENT : "menjadi"
+    USULAN_EVENT |o--o{ NOTIFIKASI : "terkait"
+    PROFILES ||--o{ RIWAYAT_PERAN : "mengubah"
+    PROFILES ||--o{ RIWAYAT_PERAN : "diubah"
 
-| Token | Nilai | Dipakai untuk |
-| --- | --- | --- |
-| bone | `#F6F1E7` | Latar layar |
-| cardTint | `#EDE6D6` | Kartu dan panel |
-| forest | `#1F4D3A` | Judul aksen, navigasi aktif, tag aktif |
-| ink | `#1E2A24` | Teks utama |
-| muted | `#5A645D` | Teks pendukung |
-| border | `#8A8372` | Border input |
-| terracotta | `#B04426` | **Satu** aksi utama per layar |
-| brick | `#9E3B22` | Error dan status ditolak atau dibatalkan |
-| introTint | `#E3EADF` | Panel pengantar di Form Usulan |
-
-Radius: kartu 12, tombol dan input 8, tag status 4. Font judul **Newsreader** (sesuai tema Stitch), teks **Source Sans 3**.
-
----
-
-## 3. Struktur Proyek Flutter
-
-Dikelompokkan per fitur supaya tiap anggota bekerja di folder berbeda dan jarang bentrok di Git.
-
-```text
-lib/
-  main.dart
-  core/
-    theme/            token warna, font, ThemeData
-    router/           go_router, penjaga akses per peran
-    supabase/         inisialisasi klien
-    widgets/          komponen bersama: DateStamp, StatusTag, tombol, kolom form, BottomNav, RencanaBiaya, Pilih di peta
-  features/
-    auth/             splash, login, register
-    events/           beranda, daftar event, detail event, form buat/edit event
-    proposals/        form usulan, usulan saya, usulan masuk, detail usulan, formulir persetujuan
-    documentation/    upload dokumentasi
-    profile/          profil
-    notifications/    pusat notifikasi, pengingat event
-    (tiap fitur: models/, data/ (repository), screens/, widgets/)
-docs/                 PRD, ERD, rencana ini, tangkapan layar desain
+    PROFILES {
+        uuid id PK
+        text nama_lengkap
+        text role
+        timestamp dibuat_pada
+    }
+    RIWAYAT_PERAN {
+        uuid id PK
+        uuid admin_id FK
+        uuid user_id FK
+        text dari_peran
+        text ke_peran
+        timestamp dibuat_pada
+    }
+    USULAN_EVENT {
+        uuid id PK
+        uuid pengaju_id FK
+        text judul
+        text lokasi_teks
+        float lat
+        float lng
+        date tanggal_diusulkan
+        text alasan
+        text proposal_path
+        text proposal_nama_file
+        int biaya_peralatan
+        int biaya_konsumsi
+        int biaya_lainnya
+        text sumber_dana
+        text status
+        text alasan_penolakan
+        text catatan_persetujuan
+        uuid ditinjau_oleh FK
+        timestamp ditinjau_pada
+        timestamp dibuat_pada
+    }
+    EVENT {
+        uuid id PK
+        uuid dibuat_oleh FK
+        uuid usulan_id FK
+        text judul
+        text deskripsi
+        text lokasi_teks
+        float lat
+        float lng
+        date tanggal
+        time jam_mulai
+        time jam_selesai
+        int kuota
+        text perlengkapan
+        int biaya_peralatan
+        int biaya_konsumsi
+        int biaya_lainnya
+        text sumber_dana
+        boolean dibatalkan
+        float estimasi_sampah_kg
+        timestamp dibuat_pada
+        timestamp diubah_pada
+    }
+    PARTISIPASI {
+        uuid id PK
+        uuid event_id FK
+        uuid user_id FK
+        timestamp dibuat_pada
+    }
+    DOKUMENTASI {
+        uuid id PK
+        uuid event_id FK
+        uuid diunggah_oleh FK
+        text jenis
+        text foto_url
+        timestamp dibuat_pada
+    }
+    NOTIFIKASI {
+        uuid id PK
+        uuid user_id FK
+        text jenis
+        text judul
+        text isi
+        uuid usulan_id FK
+        uuid event_id FK
+        boolean dibaca
+        timestamp dibuat_pada
+    }
 ```
 
-### Pemetaan Frame Desain Stitch ke Layar Aplikasi
+---
 
-Desain di Stitch berjumlah 36 frame karena memuat varian peran dan kondisi. Di kode, varian itu menjadi **satu layar dengan beberapa kondisi**, bukan layar terpisah.
+## 2. Kamus Data Tabel
 
-| Layar di kode | Frame desain | Catatan |
-| --- | --- | --- |
-| Splash, Login, Register | 1, 2, 3, F6 | F6 adalah error kode pengurus salah |
-| Beranda | 4, F1 | Isi dan navigasi menyesuaikan peran. Lonceng hanya untuk Anggota |
-| Daftar Event | 5, F12, F9, F11a, F11b | Navigasi menyesuaikan peran. F9 kosong, F11a memuat, F11b error |
-| Detail Event | 6, F15, F3, F2, F14, F5 | Kondisi: Anggota belum daftar (6), Anggota terdaftar Akan Datang (F15), Anggota terdaftar Berlangsung (F3), Pengurus Akan Datang (F2), Pengurus Berlangsung (F14). F5 adalah dialog batalkan. **Tidak ada frame khusus untuk status Selesai**: tampilannya sama dengan Berlangsung dengan tag Selesai |
-| Form Event | 8, F7 | Satu form untuk buat dan edit |
-| Daftar Usulan Masuk | 9, F10a | F10a kosong |
-| Detail Usulan | 10, F4 | F4 adalah sheet tolak |
-| Formulir Persetujuan | 14, S1 | S1 adalah dialog sukses |
-| Form Ajukan Usulan | 11, S2, S3 | S2 error unggah, S3 file terpilih |
-| Usulan Saya | 12, F10b | F10b kosong |
-| Dokumentasi Event | 13, F8 | Satu layar untuk dua peran. Kolom estimasi sampah hanya untuk Pengurus |
-| Notifikasi | 15, S4 | S4 kosong. Hanya untuk Anggota |
-| Profil | 7, F13 | Tag peran dan navigasi menyesuaikan peran |
+### PROFILES
 
-Navigasi bawah: Anggota memakai Beranda, Event, Usulan, Profil. Pengurus memakai Beranda, Event, **Usulan Masuk**, Profil.
+Data pengguna. Email dan password disimpan oleh sistem autentikasi (bukan di tabel ini).
+
+| Kolom        | Tipe      | Keterangan                                                                                                                                                                                                    |
+| ------------ | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| id           | uuid (PK) | Sama dengan id akun di sistem autentikasi                                                                                                                                                                     |
+| nama_lengkap | text      | Diisi saat registrasi, bisa diubah di Profil                                                                                                                                                                  |
+| role         | text      | `anggota`, `pengurus`, atau `admin`. Semua akun baru `anggota`. **Tidak boleh diubah langsung oleh pengguna**: hanya lewat fungsi `ubah_peran` (Admin), kecuali Admin pertama yang dibuat manual di dashboard |
+| dibuat_pada  | timestamp | Waktu akun dibuat                                                                                                                                                                                             |
+
+### RIWAYAT_PERAN
+
+Catatan perubahan peran (FR-29). Diisi otomatis oleh fungsi `ubah_peran`, hanya bisa dibaca Admin.
+
+| Kolom                | Tipe                    | Keterangan                                             |
+| -------------------- | ----------------------- | ------------------------------------------------------ |
+| id                   | uuid (PK)               |                                                        |
+| admin_id             | uuid (FK, boleh kosong) | Admin yang mengubah. Kosong jika akunnya kelak dihapus |
+| user_id              | uuid (FK, boleh kosong) | Pengguna yang perannya diubah                          |
+| dari_peran, ke_peran | text                    | `anggota`, `pengurus`, atau `admin`                    |
+| dibuat_pada          | timestamp               |                                                        |
+
+### USULAN_EVENT
+
+| Kolom                                          | Tipe                     | Keterangan                                                                                      |
+| ---------------------------------------------- | ------------------------ | ----------------------------------------------------------------------------------------------- |
+| id                                             | uuid (PK)                |                                                                                                 |
+| pengaju_id                                     | uuid (FK)                | Anggota yang mengajukan                                                                         |
+| judul                                          | text                     |                                                                                                 |
+| lokasi_teks                                    | text                     | Alamat atau titik kumpul                                                                        |
+| lat, lng                                       | float (boleh kosong)     | Koordinat dari "Pilih di peta"                                                                  |
+| tanggal_diusulkan                              | date                     |                                                                                                 |
+| alasan                                         | text                     | Alasan atau urgensi                                                                             |
+| proposal_path                                  | text                     | Lokasi file proposal di bucket penyimpanan privat. **Wajib**                                    |
+| proposal_nama_file                             | text                     | Nama file asli, untuk ditampilkan di kartu proposal                                             |
+| biaya_peralatan, biaya_konsumsi, biaya_lainnya | int                      | Estimasi dalam rupiah, tidak boleh negatif, default 0. Total dihitung di aplikasi atau tampilan |
+| sumber_dana                                    | text                     | `kas_komunitas`, `sponsor`, `donasi`, atau `swadaya`. Hanya label informasi                     |
+| status                                         | text                     | `menunggu`, `disetujui`, atau `ditolak`                                                         |
+| alasan_penolakan                               | text (boleh kosong)      | Wajib diisi jika ditolak                                                                        |
+| catatan_persetujuan                            | text (boleh kosong)      | Catatan Pengurus untuk pengaju saat menyetujui                                                  |
+| ditinjau_oleh                                  | uuid (FK, boleh kosong)  | Pengurus yang memutuskan                                                                        |
+| ditinjau_pada                                  | timestamp (boleh kosong) |                                                                                                 |
+| dibuat_pada                                    | timestamp                | Dipakai untuk "Diajukan pada"                                                                   |
+
+Estimasi biaya pada usulan **tidak diubah** saat persetujuan. Versi yang disesuaikan Pengurus disimpan di tabel EVENT, sehingga riwayat estimasi awal tetap ada.
+
+### EVENT
+
+| Kolom                                          | Tipe                          | Keterangan                                               |
+| ---------------------------------------------- | ----------------------------- | -------------------------------------------------------- |
+| id                                             | uuid (PK)                     |                                                          |
+| dibuat_oleh                                    | uuid (FK)                     | Harus berperan Pengurus atau Admin                       |
+| usulan_id                                      | uuid (FK, unik, boleh kosong) | Terisi jika event berasal dari usulan yang disetujui     |
+| judul                                          | text                          |                                                          |
+| deskripsi                                      | text                          | Untuk event dari usulan, awalnya diisi dari `alasan`     |
+| lokasi_teks                                    | text                          |                                                          |
+| lat, lng                                       | float (boleh kosong)          |                                                          |
+| tanggal                                        | date                          |                                                          |
+| jam_mulai, jam_selesai                         | time                          | **Wajib**                                                |
+| kuota                                          | int (boleh kosong)            | Kosong berarti tanpa batas                               |
+| perlengkapan                                   | text (boleh kosong)           |                                                          |
+| biaya_peralatan, biaya_konsumsi, biaya_lainnya | int                           | Rencana biaya dalam rupiah, default 0                    |
+| sumber_dana                                    | text                          | `kas_komunitas`, `sponsor`, `donasi`, atau `swadaya`     |
+| dibatalkan                                     | boolean                       | Default `false`. Hanya status "Dibatalkan" yang disimpan |
+| estimasi_sampah_kg                             | float (boleh kosong)          | Diisi Pengurus (FR-14)                                   |
+| dibuat_pada, diubah_pada                       | timestamp                     |                                                          |
+
+**Status tampil dihitung otomatis, bukan disimpan:**
+
+- `dibatalkan = true` → **Dibatalkan**
+- Sekarang sebelum waktu mulai → **Akan Datang**
+- Sedang dalam rentang tanggal dan jam → **Berlangsung**
+- Sudah lewat → **Selesai**
+
+Realisasi biaya (FR-26) belum ada di tabel ini. Kolomnya ditambahkan saat fitur itu dikerjakan.
+
+### PARTISIPASI
+
+RSVP anggota ke event.
+
+| Kolom       | Tipe      | Keterangan |
+| ----------- | --------- | ---------- |
+| id          | uuid (PK) |            |
+| event_id    | uuid (FK) |            |
+| user_id     | uuid (FK) |            |
+| dibuat_pada | timestamp |            |
+
+Pasangan `event_id` dan `user_id` harus unik, supaya satu orang tidak bisa mendaftar dua kali.
+
+### DOKUMENTASI
+
+Foto before-after. Satu orang punya paling banyak satu foto sebelum dan satu foto sesudah per event.
+
+| Kolom         | Tipe      | Keterangan                                                                                                           |
+| ------------- | --------- | -------------------------------------------------------------------------------------------------------------------- |
+| id            | uuid (PK) |                                                                                                                      |
+| event_id      | uuid (FK) |                                                                                                                      |
+| diunggah_oleh | uuid (FK) |                                                                                                                      |
+| jenis         | text      | `sebelum` atau `sesudah`                                                                                             |
+| foto_url      | text      | Lokasi file di bucket `dokumentasi` (bukan tautan publik). Untuk menampilkan foto, aplikasi membuat tautan sementara |
+| dibuat_pada   | timestamp |                                                                                                                      |
+
+Kombinasi `event_id`, `diunggah_oleh`, dan `jenis` harus unik.
+
+### NOTIFIKASI
+
+Notifikasi dalam aplikasi untuk Pusat Notifikasi (FR-08, FR-25).
+
+| Kolom       | Tipe                    | Keterangan                                           |
+| ----------- | ----------------------- | ---------------------------------------------------- |
+| id          | uuid (PK)               |                                                      |
+| user_id     | uuid (FK)               | Penerima notifikasi                                  |
+| jenis       | text                    | `usulan_disetujui` atau `usulan_ditolak`             |
+| judul       | text                    | Contoh: "Usulanmu disetujui"                         |
+| isi         | text                    | Berisi catatan persetujuan atau alasan penolakan     |
+| usulan_id   | uuid (FK, boleh kosong) | Tautan ke usulan terkait                             |
+| event_id    | uuid (FK, boleh kosong) | Tautan ke event yang terbit (untuk usulan disetujui) |
+| dibaca      | boolean                 | Default `false`. Dasar lencana notifikasi            |
+| dibuat_pada | timestamp               |                                                      |
+
+**Pengingat H-1 tidak disimpan di tabel ini.** Pengingat dijadwalkan langsung di perangkat saat RSVP dan muncul sebagai notifikasi perangkat.
+
+### Penyimpanan file (bukan tabel)
+
+| Bucket        | Isi                              | Akses                                  |
+| ------------- | -------------------------------- | -------------------------------------- |
+| `proposal`    | File PDF proposal, maksimal 5 MB | **Privat**: hanya pengaju dan Pengurus |
+| `dokumentasi` | Foto before-after                | Dapat dibaca pengguna yang masuk       |
 
 ---
 
-## 4. Pembagian Paket Kerja (Usulan)
+## 3. Aturan Akses per Peran
 
-Tidak ada peran tetap. Pekerjaan dibagi menjadi **lima paket** dengan beban yang diusahakan setara, dan setiap anggota memegang satu paket. Bobot dihitung kasar hanya untuk pemerataan: 1 = layar sederhana, 3 = layar dengan banyak logika. Pekerjaan non-layar (database, tema, komponen bersama, uji) ikut dihitung.
+Aturan ini menegakkan FR-19 di sisi database, bukan hanya di aplikasi.
 
-| Paket | Usulan pemegang | Isi | Layar | Bobot |
-| --- | --- | --- | --- | --- |
-| 1. Backend dan Autentikasi | Rafi | Proyek Supabase, skema dari ERD, aturan akses, fungsi registrasi dan kode pengurus (4). Tabel notifikasi, fungsi setujui dan tolak usulan, bucket proposal (3) | 2 Login, 3 Register | 11 |
-| 2. Fondasi dan Tampilan Utama | Mahsyuri | Proyek Flutter, tema Tanah & Daun, komponen bersama (3). Router dengan penjaga akses per peran (1). Komponen "Pilih di peta" (2) | 1 Splash, 4 Beranda (dengan lencana lonceng), 7 Profil | 11 |
-| 3. Event | Raffa | Pencarian dan daftar event, detail event, RSVP, buat, ubah, dan batalkan event, rencana biaya di layar event, titik masuk Dokumentasi di Detail Event (tombol untuk Anggota terdaftar, kartu untuk Pengurus). Pengingat H-1 lokal setelah RSVP (2) | 5 Daftar Event, 6 Detail Event, 8 Form Buat/Edit Event | 11,5 |
-| 4. Usulan | Andika | Alur usulan dari pengajuan, unggah proposal, sampai persetujuan lewat formulir atau penolakan dengan alasan | 9 Daftar Usulan Masuk, 10 Detail Usulan, 11 Form Ajukan Usulan, 14 Formulir Persetujuan | 12 |
-| 5. Dokumentasi, Notifikasi, dan Pendukung | Kevin | Unggah foto sebelum dan sesudah (satu layar untuk dua peran), estimasi sampah, komponen Rencana Biaya (1,5), Pusat Notifikasi, rencana uji, dan dokumentasi proyek (PRD, change log, laporan) (3) | 12 Status Usulan Saya, 13 Upload Dokumentasi, 15 Pusat Notifikasi | 11,5 |
+| Tabel / Bucket    | Anggota                                                                                                                        | Pengurus                                                                                           | Admin                                                                        |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| PROFILES          | Lihat semua nama dan peran. Ubah **hanya nama sendiri**, tidak bisa mengubah `role`                                            | Sama dengan Anggota                                                                                | Sama dengan Anggota. Peran orang lain hanya diubah lewat fungsi `ubah_peran` |
+| USULAN_EVENT      | Buat usulan atas namanya sendiri. Lihat **hanya usulan sendiri**                                                               | Lihat semua. Tidak membuat usulan. Perubahan status hanya lewat fungsi setujui dan tolak           | Sama dengan Pengurus                                                         |
+| EVENT             | Lihat semua                                                                                                                    | Buat, ubah, dan batalkan. Isi estimasi sampah. Event dari usulan hanya dibuat lewat fungsi setujui | Sama dengan Pengurus                                                         |
+| PARTISIPASI       | Daftar atas namanya sendiri, hanya jika event belum dibatalkan, belum selesai, dan kuota belum penuh. Lihat daftar peserta     | Sama dengan Anggota                                                                                | Sama dengan Anggota                                                          |
+| DOKUMENTASI       | Unggah atas namanya sendiri, hanya jika sudah terdaftar di event itu dan event sudah dimulai dan tidak dibatalkan. Lihat semua | Unggah dan lihat semua                                                                             | Sama dengan Pengurus                                                         |
+| NOTIFIKASI        | Baca dan tandai dibaca **hanya milik sendiri**. Tidak bisa membuat notifikasi dari aplikasi                                    | Sama dengan Anggota                                                                                | Sama dengan Anggota                                                          |
+| RIWAYAT_PERAN     | Tidak ada akses                                                                                                                | Tidak ada akses                                                                                    | Hanya baca. Diisi oleh fungsi `ubah_peran`                                   |
+| Bucket `proposal` | Unggah ke folder miliknya sendiri. Buka hanya file miliknya                                                                    | Buka semua file                                                                                    | Buka semua file                                                              |
 
-Total sekitar 57 poin, rata-rata 11,4 per orang. Selisih terbesar 1 poin, wajar untuk perkiraan kasar. **Nama pemegang hanya usulan**, silakan tukar antar paket selama kelima paket tetap terbagi habis.
+**Registrasi:** aplikasi membuat akun dengan `nama_lengkap` pada data tambahan pendaftaran. Pemicu database `handle_new_user` membuat profil dengan peran `anggota`. Peran, kode, atau apa pun yang dikirim aplikasi untuk menentukan peran **diabaikan**. Peran Pengurus hanya diberikan oleh Admin, dan peran Admin hanya dibuat manual di dashboard database.
 
-**Ketergantungan antar paket**
+**Admin pertama** dibuat dengan perintah SQL manual di dashboard (lihat `supabase/05_admin_menggantikan_kode.sql`). Tidak ada jalan menjadi Admin dari aplikasi, karena fungsi `ubah_peran` hanya menerima peran `anggota` dan `pengurus`.
 
-- **Paket 1 (Supabase) dan Paket 2 (tema, komponen bersama, router) harus selesai lebih dulu** (Fase 0). Paket lain boleh membuat kerangka layarnya sambil menunggu, lalu memasang tema begitu siap.
-- **Komponen "Pilih di peta" (Paket 2)** dibutuhkan layar 8 (Paket 3) dan layar 11 (Paket 4). **Komponen Rencana Biaya (Paket 5)** dibutuhkan layar 8, 11, dan 14, dan ditampilkan di layar 6 dan 10. Sampai komponen itu selesai, kolom lokasi memakai teks saja (koordinat boleh kosong di ERD) dan kolom biaya memakai tiga kolom angka sederhana.
-- **Fungsi setujui dan tolak usulan (Paket 1)** dibutuhkan layar 10 dan 14 (Paket 4). Sampai fungsi itu siap, Paket 4 mengerjakan tampilan dengan data contoh.
-- **Pusat Notifikasi (Paket 5)** bergantung pada tabel notifikasi dari Paket 1. Lencana lonceng di layar 4 (Paket 2) membaca tabel yang sama.
-- **Repository:** tiap pemegang paket menulis repository untuk layarnya sendiri di `features/.../data`, mengikuti skema dari Paket 1. Paket 1 menyediakan repository autentikasi sebagai contoh.
+**Fungsi ubah peran** (satu kesatuan):
 
-**Uji silang tanpa peran khusus:** setiap paket diuji oleh pemegang paket berikutnya sebelum digabung ke cabang utama (Paket 1 diuji pemegang Paket 2, Paket 2 oleh Paket 3, dan seterusnya, Paket 5 diuji pemegang Paket 1). Penguji memakai kriteria "selesai jika" di bagian 5, dan mencoba alur sebagai **Anggota dan Pengurus**.
+1. Memastikan pemanggil berperan Admin, peran baru adalah `anggota` atau `pengurus`, dan pengguna sasaran bukan diri sendiri maupun Admin lain.
+2. Memastikan pengguna sasaran ada dan perannya benar-benar berubah.
+3. Mengubah `role` pada PROFILES dan menambah satu baris RIWAYAT_PERAN.
 
-Jika dosen menanyakan pembagian kerja, jelaskan bahwa semua anggota menulis kode, dan tiap anggota bertanggung jawab atas paketnya.
+**Fungsi daftar pengguna:** hanya untuk Admin. Mengembalikan id, nama, **email**, peran, dan tanggal bergabung. Ini satu-satunya jalan melihat email pengguna lain, sehingga email tidak terbuka untuk semua orang.
 
----
+**Fungsi setujui usulan** (dijalankan sebagai satu kesatuan, berhasil seluruhnya atau tidak sama sekali):
 
-## 5. Urutan Pengerjaan dan Kriteria Selesai
+1. Memastikan pemanggil berperan Pengurus atau Admin dan usulan masih berstatus `menunggu`.
+2. Mengubah usulan menjadi `disetujui`, mengisi `ditinjau_oleh`, `ditinjau_pada`, dan `catatan_persetujuan`.
+3. Membuat satu baris EVENT dari data Formulir Persetujuan (tanggal, jam mulai dan selesai, kuota, perlengkapan, rencana biaya, sumber dana), dengan judul dan lokasi disalin dari usulan serta `usulan_id` terisi.
+4. Membuat satu baris NOTIFIKASI `usulan_disetujui` untuk pengaju.
 
-Kerjakan berurutan. Satu fase harus lolos uji sebelum fase berikutnya dimulai.
+**Fungsi tolak usulan** (juga satu kesatuan):
 
-### Fase 0: Fondasi
+1. Memastikan pemanggil berperan Pengurus atau Admin, usulan berstatus `menunggu`, dan alasan penolakan tidak kosong.
+2. Mengubah usulan menjadi `ditolak` beserta `alasan_penolakan`, `ditinjau_oleh`, dan `ditinjau_pada`.
+3. Membuat satu baris NOTIFIKASI `usulan_ditolak` berisi alasannya untuk pengaju.
 
-- Repo GitHub, proyek Flutter, struktur folder, `.gitignore` (termasuk file kunci).
-- Proyek Supabase, skema dari ERD, aturan akses, bucket `proposal` dan `dokumentasi`.
-- `core/theme` dan komponen bersama (DateStamp, StatusTag, tombol utama).
+### Kontrak Fungsi untuk Aplikasi
 
-**Selesai jika:** aplikasi kosong bisa dijalankan di semua laptop anggota, terhubung ke Supabase, dan memakai tema Tanah & Daun.
+Dipanggil dari Flutter dengan `supabase.rpc('nama_fungsi', params: {...})`.
 
-### Fase 1: Autentikasi (FR-01, FR-02, FR-18, FR-19, FR-20)
+| Fungsi            | Parameter                                                                                                                                                                                        | Hasil                                                                       | Siapa yang boleh |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- | ---------------- |
+| `tolak_usulan`    | `p_usulan_id` (uuid), `p_alasan` (text)                                                                                                                                                          | tidak ada                                                                   | Pengurus, Admin  |
+| `setujui_usulan`  | `p_usulan_id`, `p_tanggal`, `p_jam_mulai`, `p_jam_selesai`, `p_kuota` (boleh kosong), `p_perlengkapan`, `p_biaya_peralatan`, `p_biaya_konsumsi`, `p_biaya_lainnya`, `p_sumber_dana`, `p_catatan` | id event yang terbit                                                        | Pengurus, Admin  |
+| `daftar_pengguna` | tidak ada                                                                                                                                                                                        | daftar: `id`, `nama_lengkap`, `email`, `role`, `dibuat_pada` (terbaru dulu) | Admin            |
+| `ubah_peran`      | `p_user_id` (uuid), `p_peran_baru` (`'anggota'` atau `'pengurus'`)                                                                                                                               | tidak ada                                                                   | Admin            |
 
-Layar 1, 2, 3, dan tombol Keluar di 7.
+Semua fungsi melempar pesan error berbahasa Indonesia, misalnya jika pemanggil tidak berhak, usulan sudah diputuskan, alasan penolakan kosong, atau (untuk `ubah_peran`) sasarannya diri sendiri, sesama Admin, atau perannya sudah sama. Aplikasi perlu menangkap error itu dan menampilkannya.
 
-**Selesai jika:** pendaftar tanpa kode menjadi Anggota, kode benar menjadi Pengurus, kode salah menampilkan error (aplikasi memeriksa kode lewat fungsi `cek_kode_pengurus` sebelum membuat akun), dan login serta logout berfungsi. Anggota **tidak bisa** membuka layar Pengurus, termasuk lewat panggilan langsung ke database.
+### Konvensi Penyimpanan File
 
-### Fase 2: Event (FR-03, FR-09, FR-10, FR-15, FR-23)
+| Bucket        | Pola lokasi file                                                        | Batas                 |
+| ------------- | ----------------------------------------------------------------------- | --------------------- |
+| `proposal`    | `<id-pengguna>/<nama-file>.pdf`                                         | PDF, maksimal 5 MB    |
+| `dokumentasi` | `<id-event>/<id-pengguna>/<sebelum atau sesudah>.<jpg, png, atau webp>` | Gambar, maksimal 5 MB |
 
-Layar 4, 5, 6, 8 (mode buat dan edit), dialog batalkan, dan komponen Rencana Biaya.
-
-**Selesai jika:** Pengurus bisa membuat, mengubah, dan membatalkan event, termasuk mengisi rencana biaya (total otomatis) dan sumber dana. Anggota bisa mencari, memfilter, dan melihat detail event beserta rencana biayanya. Status Akan Datang, Berlangsung, Selesai, dan Dibatalkan tampil benar sesuai tanggal dan jam.
-
-### Fase 3: Usulan (FR-04, FR-05, FR-06, FR-07, FR-22, FR-23, FR-24)
-
-Layar 9, 10, 11, 12, 14, dialog tolak, dan pemilih file PDF.
-
-**Selesai jika:** Anggota bisa mengirim usulan lengkap dengan proposal PDF, rencana biaya, dan sumber dana. File yang bukan PDF atau lebih dari 5 MB ditolak dengan pesan error. Pengurus bisa membuka proposal, menolak dengan alasan wajib, atau menyetujui lewat Formulir Persetujuan, yang membuat event sesuai isi formulir. Anggota lain tidak bisa membuka proposal milik orang lain. Anggota melihat status dan alasan penolakan.
-
-### Fase 4: RSVP dan Dokumentasi (FR-11, FR-13, FR-14)
-
-Tombol daftar dan titik masuk Dokumentasi di layar 6, layar 13.
-
-**Selesai jika:** Anggota bisa mendaftar dan tidak bisa mendaftar dua kali atau melebihi kuota. Peserta bisa mengunggah foto sebelum dan sesudah. Pengurus bisa mengisi estimasi sampah.
-
-### Fase 5: Notifikasi dan Pengingat (FR-08, FR-12, FR-25)
-
-Layar 15, lencana lonceng di layar 4, dan pengingat lokal setelah RSVP.
-
-**Selesai jika:** setelah usulan disetujui atau ditolak, pengaju menemukan notifikasinya (dengan catatan atau alasan) di Pusat Notifikasi, lencana turun setelah dibuka, dan pengguna hanya melihat notifikasi miliknya. Setelah RSVP, pengingat H-1 terjadwal dan muncul di perangkat, serta layar 6 menampilkan "Pengingat aktif". Keterbatasan yang diterima: pengingat tidak otomatis menyesuaikan jika event diubah atau dibatalkan, dan notifikasi di Pusat Notifikasi hanya terlihat saat aplikasi dibuka.
-
-### Fase 6: Penyempurnaan
-
-- State kosong, loading, dan error di semua layar daftar.
-- Fitur Low yang tersisa: FR-16 (galeri dampak), FR-17 (profil), dan layar Lupa Password.
-- FR-21 (kode sekali pakai) dan FR-26 (realisasi biaya) hanya jika waktu memungkinkan.
-
-**Selesai jika:** semua FR High dan Medium lolos uji silang.
+Karena kedua bucket privat, file ditampilkan lewat tautan sementara (signed URL), dan kolom `proposal_path` serta `foto_url` menyimpan **lokasi file di bucket**, bukan alamat yang bisa dibuka langsung. Pola lokasi di atas wajib diikuti, karena aturan akses file membaca id pengguna dari lokasi tersebut.
 
 ---
 
-## 6. Aturan Tim
+## 4. Pemetaan Functional Requirement ke Tabel
 
-1. **Kunci rahasia tidak boleh masuk Git.** Simpan URL dan kunci Supabase di file lokal yang masuk `.gitignore` (misalnya `env.json` dengan `--dart-define-from-file`, atau `flutter_dotenv`).
-2. **Hanya kunci publik (anon) yang boleh ada di aplikasi.** Kunci `service_role` Supabase **tidak boleh pernah** dimasukkan ke kode aplikasi karena melewati semua aturan akses.
-3. **Satu cabang per modul** (contoh: `feature/auth`, `feature/event`). Digabung ke cabang utama lewat pull request yang ditinjau minimal satu anggota lain.
-4. **Satu tugas, satu layar, lalu dijalankan dan dicek** sebelum lanjut, sama seperti saat membuat desain di Stitch.
-5. **Setiap perubahan yang memengaruhi PRD atau ERD dicatat** di change log.
-6. **Kode hasil AI tetap harus dipahami** oleh anggota yang memegang modul itu, karena bisa ditanyakan dosen.
+| FR                  | Tabel yang terlibat                                                   |
+| ------------------- | --------------------------------------------------------------------- |
+| FR-01, FR-02, FR-20 | PROFILES (+ sistem autentikasi)                                       |
+| FR-18, FR-21        | Dihapus (kode pengurus dibatalkan)                                    |
+| FR-27               | PROFILES (+ sistem autentikasi untuk email), fungsi `daftar_pengguna` |
+| FR-28, FR-29        | PROFILES, RIWAYAT_PERAN, fungsi `ubah_peran`                          |
+| FR-19               | Aturan akses (bagian 3)                                               |
+| FR-03, FR-15        | EVENT                                                                 |
+| FR-04, FR-07        | USULAN_EVENT                                                          |
+| FR-05, FR-06        | USULAN_EVENT, NOTIFIKASI (fungsi tolak)                               |
+| FR-24               | USULAN_EVENT, EVENT, NOTIFIKASI (fungsi setujui)                      |
+| FR-22               | USULAN_EVENT (`proposal_path`), bucket `proposal`                     |
+| FR-23               | USULAN_EVENT, EVENT (kolom biaya dan `sumber_dana`)                   |
+| FR-08, FR-25        | NOTIFIKASI                                                            |
+| FR-09, FR-10        | EVENT, PARTISIPASI (jumlah terdaftar)                                 |
+| FR-11               | PARTISIPASI                                                           |
+| FR-12               | Tidak butuh tabel (pengingat dijadwalkan di perangkat)                |
+| FR-13               | DOKUMENTASI, bucket `dokumentasi`                                     |
+| FR-14               | EVENT (`estimasi_sampah_kg`)                                          |
+| FR-16               | DOKUMENTASI, EVENT                                                    |
+| FR-17               | PROFILES                                                              |
+| FR-26               | Belum ada. Menambah kolom realisasi biaya di EVENT saat dikerjakan    |
 
 ---
 
-## 7. Memakai AI Agen (Antigravity) dengan Terarah
+## 5. Riwayat Perubahan Struktur
 
-Supaya agen tidak "tersesat", beri arahan tertulis di setiap tugas, dan jangan menyuruh membuat seluruh aplikasi sekaligus.
+**Versi 1 (awal):** peran Pengurus dan Anggota, tabel usulan, kode pengurus, status event dihitung otomatis, dokumentasi satu baris per foto.
 
-**Awal sesi:** minta agen membaca `docs/` (PRD, ERD, rencana ini) lebih dulu.
+**Versi 2 (masukan dosen):**
 
-**Template prompt per tugas** (ganti bagian dalam kurung):
+| Perubahan                                                         | Alasan                                                                                        |
+| ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| USULAN_EVENT: tambah `proposal_path`, `proposal_nama_file`        | Usulan wajib disertai proposal PDF (FR-22)                                                    |
+| USULAN_EVENT dan EVENT: tambah tiga kolom biaya dan `sumber_dana` | Rencana biaya dan sumber dana (FR-23)                                                         |
+| USULAN_EVENT: tambah `catatan_persetujuan`                        | Catatan Pengurus untuk pengaju pada Formulir Persetujuan (FR-24)                              |
+| EVENT: `jam_mulai` dan `jam_selesai` menjadi wajib                | Jam selalu diisi lewat Formulir Persetujuan atau Form Buat Event. Aturan "jam kosong" dicabut |
+| Tabel baru NOTIFIKASI                                             | Pusat Notifikasi (FR-08, FR-25)                                                               |
+| Fungsi setujui dan tolak usulan                                   | Perubahan status, pembuatan event, dan pembuatan notifikasi dijalankan sebagai satu kesatuan  |
+| Bucket baru `proposal` (privat)                                   | File proposal hanya boleh dibuka pengaju dan Pengurus                                         |
+| Pengingat H-1 tanpa tabel                                         | Dijadwalkan di perangkat saat RSVP                                                            |
 
-```text
-Baca docs/prd-peduli-lingkungan.md, docs/erd-peduli-lingkungan.md, dan docs/rencana-pengembangan-peduli-lingkungan.md terlebih dahulu.
+**Versi 3 (peran Admin, saran asisten dosen):**
 
-Tugas: kerjakan HANYA [nama layar atau modul] sesuai desain Stitch proyek '[nama proyek Stitch]'.
-Aturan:
-- Flutter dengan Dart. Gunakan token warna, font, dan radius dari core/theme. Jangan membuat gaya baru.
-- Gunakan komponen bersama di core/widgets bila sudah ada.
-- Data diambil lewat repository di features/[fitur]/data, bukan langsung dari widget.
-- Teks UI dalam bahasa Indonesia. Jangan menambah fitur, label, atau teks yang tidak ada di PRD.
-- Jangan mengubah file di luar features/[fitur] kecuali diminta.
-- Setelah selesai, jalankan aplikasi dan jelaskan apa yang berubah serta cara mengujinya.
-```
+| Perubahan                                                  | Alasan                                                                                 |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| PROFILES: peran `admin` ditambahkan                        | Admin mempromosikan Anggota menjadi Pengurus (FR-28)                                   |
+| Tabel KODE_PENGURUS dan fungsi `cek_kode_pengurus` dihapus | Kode dibatalkan: kode bisa bocor dan anggota harus membuat akun baru untuk naik peran  |
+| Pemicu `handle_new_user` disederhanakan                    | Semua akun baru Anggota. Tidak ada lagi data peran dari aplikasi                       |
+| Tabel baru RIWAYAT_PERAN                                   | Jejak siapa mengubah siapa (FR-29)                                                     |
+| Fungsi baru `ubah_peran` dan `daftar_pengguna`             | Promosi dan penurunan peran yang terkontrol, dan daftar pengguna beremail khusus Admin |
+| `is_pengurus()` kini mencakup Admin                        | Admin memiliki seluruh hak Pengurus, tanpa mengubah aturan akses satu per satu         |
 
-**Catatan tentang Stitch:** desain dari Stitch berbasis web (HTML). Agen akan menerjemahkannya ke widget Flutter, jadi hasilnya diperlakukan sebagai titik awal yang harus dibandingkan dengan tangkapan layar desain, bukan kode jadi.
+---
+
+## 6. Keputusan Desain
+
+1. **Event hasil usulan dibuat lewat Formulir Persetujuan.** Jam wajib, kuota boleh kosong (tanpa batas). Aturan lama (kuota dan jam kosong, dilengkapi belakangan) sudah dicabut.
+2. **Status event dihitung, bukan disimpan.** Ini menyederhanakan implementasi, tapi berarti tidak ada tombol "Mulai Event" atau "Selesaikan Event".
+3. **Foto per peserta.** Setiap peserta bisa mengunggah satu foto sebelum dan satu sesudah. Galeri Dampak (Tahap 2) nantinya menampilkan semua foto dari satu event.
+4. **Biaya hanya dicatat.** Tidak ada tabel kas, pembayaran, atau donasi. Rupiah disimpan sebagai bilangan bulat.
+5. **Notifikasi dibuat oleh database, bukan oleh aplikasi**, supaya pengguna tidak bisa memalsukan notifikasi dan aplikasi tidak perlu logika tambahan.
+6. **Dokumentasi tidak bisa diunggah untuk event yang dibatalkan**, dan hanya setelah event dimulai. Waktu dihitung dengan zona Asia/Jakarta.
