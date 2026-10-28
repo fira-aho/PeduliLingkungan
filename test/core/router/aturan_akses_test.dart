@@ -3,8 +3,36 @@ import 'package:pedulilingkungan/core/router/aturan_akses.dart';
 import 'package:pedulilingkungan/features/auth/models/peran_pengguna.dart';
 
 void main() {
-  String? arah(String lokasi, {bool sudahMasuk = true, PeranPengguna? peran}) =>
-      tentukanRedirect(lokasi: lokasi, sudahMasuk: sudahMasuk, peran: peran);
+  String? arah(
+    String lokasi, {
+    bool splashSelesai = true,
+    bool sudahMasuk = true,
+    PeranPengguna? peran,
+  }) =>
+      tentukanRedirect(
+        lokasi: lokasi,
+        splashSelesai: splashSelesai,
+        sudahMasuk: sudahMasuk,
+        peran: peran,
+      );
+
+  group('Splash belum selesai tampil', () {
+    test('tetap di Splash, baik sudah login maupun belum', () {
+      expect(arah(Rute.splash, splashSelesai: false, sudahMasuk: false), isNull);
+      expect(
+        arah(Rute.splash, splashSelesai: false, peran: PeranPengguna.anggota),
+        isNull,
+      );
+    });
+
+    test('rute lain diarahkan ke Splash', () {
+      expect(arah(Rute.masuk, splashSelesai: false, sudahMasuk: false), Rute.splash);
+      expect(
+        arah(Rute.beranda, splashSelesai: false, peran: PeranPengguna.pengurus),
+        Rute.splash,
+      );
+    });
+  });
 
   group('Belum login', () {
     test('diarahkan ke Masuk dari mana pun', () {

@@ -36,12 +36,19 @@ const _ruteTamu = {Rute.masuk, Rute.daftar};
 /// Menentukan ke mana pengguna diarahkan sebelum sebuah rute dibuka.
 /// Mengembalikan alamat tujuan, atau `null` jika rute boleh dibuka.
 ///
+/// [splashSelesai] bernilai `false` selama waktu tampil minimal Splash saat aplikasi baru dibuka.
 /// [peran] bernilai `null` saat pengguna sudah login tetapi profilnya belum selesai dimuat.
 String? tentukanRedirect({
   required String lokasi,
+  required bool splashSelesai,
   required bool sudahMasuk,
   required PeranPengguna? peran,
 }) {
+  // Saat aplikasi baru dibuka, Splash selalu tampil dulu, baik sudah login maupun belum.
+  if (!splashSelesai) {
+    return lokasi == Rute.splash ? null : Rute.splash;
+  }
+
   if (!sudahMasuk) {
     return _ruteTamu.contains(lokasi) ? null : Rute.masuk;
   }
