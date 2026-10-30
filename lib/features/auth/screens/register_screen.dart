@@ -18,19 +18,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _namaController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
-  final _kodePengurusController = TextEditingController();
 
   String? _namaError;
   String? _emailError;
   String? _passwordError;
-  String? _kodePengurusError;
 
   @override
   void dispose() {
     _namaController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
-    _kodePengurusController.dispose();
     super.dispose();
   }
 
@@ -39,7 +36,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
       _namaError = null;
       _emailError = null;
       _passwordError = null;
-      _kodePengurusError = null;
     });
 
     final nama = _namaController.text.trim();
@@ -89,23 +85,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
       nama: _namaController.text.trim(),
       email: _emailController.text.trim(),
       password: _passwordController.text,
-      kodePengurus: _kodePengurusController.text.trim(),
     );
 
     if (!mounted) return;
 
-    if (!success) {
-      // Cek apakah kesalahan berasal dari kode pengurus yang tidak valid
-      final currentError = authController.errorMessage;
-      if (currentError != null &&
-          currentError.toLowerCase().contains('kode pengurus')) {
-        setState(() {
-          _kodePengurusError =
-              'Kode Pengurus tidak sesuai. Periksa kembali atau kosongkan kolom ini.';
-        });
-        authController.bersihkanError();
-      }
-    } else {
+    if (success) {
       // Jika berhasil mendaftar dan masuk, tutup layar pendaftaran
       if (Navigator.of(context).canPop()) {
         Navigator.of(context).pop();
@@ -226,72 +210,20 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     controller: _passwordController,
                     errorText: _passwordError,
                     obscureText: true,
-                    textInputAction: TextInputAction.next,
+                    textInputAction: TextInputAction.done,
                     enabled: !isLoading,
+                    onSubmitted: (_) => _handleRegister(),
                     onChanged: (_) {
                       if (_passwordError != null) {
                         setState(() => _passwordError = null);
                       }
                     },
                   ),
-                  const SizedBox(height: 22),
-
-                  // Panel Khusus 'Kode Pengurus (opsional)'
-                  Container(
-                    decoration: BoxDecoration(
-                      color: AppColors.cardTint,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: AppColors.border.withValues(alpha: 0.3),
-                      ),
-                    ),
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            const Icon(
-                              Icons.shield_outlined,
-                              size: 20,
-                              color: AppColors.forest,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              'Kode Pengurus (opsional)',
-                              style: GoogleFonts.sourceSans3(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.forest,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        AuthTextField(
-                          hintText: 'Kode pengurus',
-                          helperText:
-                              'Isi hanya jika kamu ditunjuk sebagai pengurus. Kosongkan jika bukan.',
-                          controller: _kodePengurusController,
-                          errorText: _kodePengurusError,
-                          textInputAction: TextInputAction.done,
-                          enabled: !isLoading,
-                          onSubmitted: (_) => _handleRegister(),
-                          onChanged: (_) {
-                            if (_kodePengurusError != null) {
-                              setState(() => _kodePengurusError = null);
-                            }
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
                   const SizedBox(height: 24),
 
                   // Pesan error umum dari AuthController di atas tombol
                   if (authController.errorMessage != null &&
-                      authController.errorMessage!.isNotEmpty &&
-                      _kodePengurusError == null) ...[
+                      authController.errorMessage!.isNotEmpty) ...[
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 14,

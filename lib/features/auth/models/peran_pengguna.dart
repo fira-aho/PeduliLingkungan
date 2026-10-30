@@ -1,12 +1,17 @@
 /// Peran pengguna dalam aplikasi Peduli Lingkungan.
 enum PeranPengguna {
   anggota,
-  pengurus;
+  pengurus,
+  admin;
 
   /// Mengonversi nilai teks role dari database ke [PeranPengguna].
   static PeranPengguna fromString(String? role) {
-    if (role != null && role.trim().toLowerCase() == 'pengurus') {
+    final r = role?.trim().toLowerCase();
+    if (r == 'pengurus') {
       return PeranPengguna.pengurus;
+    }
+    if (r == 'admin') {
+      return PeranPengguna.admin;
     }
     return PeranPengguna.anggota;
   }

@@ -54,9 +54,24 @@ class BerandaSementara extends StatelessWidget {
     final nama = profil?.namaLengkap.isNotEmpty == true
         ? profil!.namaLengkap
         : 'Pengguna';
-    final peranTeks = profil?.peran == PeranPengguna.pengurus
-        ? 'Pengurus'
-        : 'Anggota';
+
+    final String peranTeks;
+    final Color peranWarna;
+    switch (profil?.peran) {
+      case PeranPengguna.admin:
+        peranTeks = 'Admin';
+        peranWarna = AppColors.brick;
+        break;
+      case PeranPengguna.pengurus:
+        peranTeks = 'Pengurus';
+        peranWarna = AppColors.terracotta;
+        break;
+      case PeranPengguna.anggota:
+      case null:
+        peranTeks = 'Anggota';
+        peranWarna = AppColors.forest;
+        break;
+    }
 
     return Scaffold(
       backgroundColor: AppColors.bone,
@@ -102,9 +117,7 @@ class BerandaSementara extends StatelessWidget {
                             vertical: 6,
                           ),
                           decoration: BoxDecoration(
-                            color: profil?.peran == PeranPengguna.pengurus
-                                ? AppColors.terracotta.withValues(alpha: 0.15)
-                                : AppColors.forest.withValues(alpha: 0.15),
+                            color: peranWarna.withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(
@@ -112,9 +125,7 @@ class BerandaSementara extends StatelessWidget {
                             style: GoogleFonts.sourceSans3(
                               fontSize: 14,
                               fontWeight: FontWeight.bold,
-                              color: profil?.peran == PeranPengguna.pengurus
-                                  ? AppColors.terracotta
-                                  : AppColors.forest,
+                              color: peranWarna,
                             ),
                           ),
                         ),
