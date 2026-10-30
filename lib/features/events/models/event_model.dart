@@ -91,9 +91,10 @@ class EventModel {
   bool get isPenuh => kuota != null && jumlahPeserta >= kuota!;
 
   /// Sisa kuota peserta yang masih dapat mendaftar
-  int? get sisaKuota =>
-      kuota != null ? (kuota! - jumlahPeserta).clamp(0, kuota!) : null;
-
+  int? get sisaKuota => kuota != null
+    ? (kuota! - jumlahPeserta).clamp(0, kuota!).toInt()
+    : null;
+    
   /// Jam mulai dalam format ringkas 'HH:mm'
   String get formatJamMulai {
     final parts = jamMulai.split(':');
