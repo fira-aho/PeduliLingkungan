@@ -490,7 +490,7 @@ class _DetailEventScreenState extends State<DetailEventScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              DateFormat('EEEE, d MMMM yyyy', 'id_ID').format(event.tanggal),
+                              event.formatTanggalLengkap,
                               style: AppTextStyles.headlineSmall.copyWith(fontSize: 16),
                             ),
                             const SizedBox(height: 4),

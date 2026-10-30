@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../../core/router/aturan_akses.dart';
 import '../../../core/theme/app_colors.dart';
@@ -234,8 +233,7 @@ class _DaftarEventScreenState extends State<DaftarEventScreen> {
                           ),
                           label: Text(
                             _selectedDate != null
-                                ? DateFormat('d MMM yyyy', 'id_ID')
-                                    .format(_selectedDate!)
+                                ? EventModel.formatTanggalSingkat(_selectedDate!)
                                 : 'Pilih Tanggal',
                             style: AppTextStyles.labelStamp.copyWith(
                               color: _selectedDate != null

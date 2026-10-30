@@ -116,6 +116,65 @@ class EventModel {
   /// Rentang jam: '08:00 - 11:00 WIB'
   String get rentangJam => '$formatJamMulai - $formatJamSelesai WIB';
 
+  /// Format tanggal lengkap bahasa Indonesia: 'Minggu, 15 November 2026'
+  String get formatTanggalLengkap => formatTanggalIndonesia(tanggal);
+
+  static const List<String> _namaHari = [
+    'Senin',
+    'Selasa',
+    'Rabu',
+    'Kamis',
+    'Jumat',
+    'Sabtu',
+    'Minggu',
+  ];
+
+  static const List<String> _namaBulan = [
+    'Januari',
+    'Februari',
+    'Maret',
+    'April',
+    'Mei',
+    'Juni',
+    'Juli',
+    'Agustus',
+    'September',
+    'Oktober',
+    'November',
+    'Desember',
+  ];
+
+  static const List<String> _namaBulanSingkat = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'Mei',
+    'Jun',
+    'Jul',
+    'Agu',
+    'Sep',
+    'Okt',
+    'Nov',
+    'Des',
+  ];
+
+  /// Format tanggal bahasa Indonesia tanpa ketergantungan pada pustaka intl eksternal
+  static String formatTanggalIndonesia(DateTime date, {bool sertakanNamaHari = true}) {
+    final hari = _namaHari[date.weekday - 1];
+    final bulan = _namaBulan[date.month - 1];
+    if (sertakanNamaHari) {
+      return '$hari, ${date.day} $bulan ${date.year}';
+    }
+    return '${date.day} $bulan ${date.year}';
+  }
+
+  /// Format tanggal singkat: '15 Nov 2026'
+  static String formatTanggalSingkat(DateTime date) {
+    final bulan = _namaBulanSingkat[date.month - 1];
+    return '${date.day} $bulan ${date.year}';
+  }
+
   /// Status event dihitung secara dinamis dari waktu sekarang vs tanggal & jam event (PRD Bab 7)
   JenisStatus get status {
     if (dibatalkan) {

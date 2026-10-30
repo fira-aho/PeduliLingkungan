@@ -394,7 +394,7 @@ class _FormEventScreenState extends State<FormEventScreen> {
                 title: const Text('Tanggal Pelaksanaan *'),
                 subtitle: Text(
                   _tanggal != null
-                      ? DateFormat('EEEE, d MMMM yyyy', 'id_ID').format(_tanggal!)
+                      ? EventModel.formatTanggalIndonesia(_tanggal!)
                       : 'Belum dipilih',
                   style: AppTextStyles.bodyMedium.copyWith(
                     fontWeight: FontWeight.w600,
