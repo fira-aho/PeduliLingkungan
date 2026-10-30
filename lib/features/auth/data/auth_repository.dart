@@ -1,7 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/supabase/supabase_client.dart';
+import '../models/pengguna_admin.dart';
 import '../models/profil.dart';
-import 'auth_exceptions.dart';
 
 /// Repository untuk mengelola proses autentikasi dan profil pengguna.
 class AuthRepository {
@@ -9,39 +9,18 @@ class AuthRepository {
 
   AuthRepository({SupabaseClient? client}) : _client = client ?? supabase;
 
-  /// Memeriksa validitas kode pengurus menggunakan fungsi database `cek_kode_pengurus`.
-  Future<bool> cekKodePengurus(String kode) async {
-    final result = await _client.rpc(
-      'cek_kode_pengurus',
-      params: {'p_kode': kode},
-    );
-    return result == true;
-  }
-
   /// Mendaftarkan pengguna baru.
-  /// Jika [kodePengurus] diisi, validasi terlebih dahulu via [cekKodePengurus].
-  /// Jika kode salah, melempar [KodePengurusSalahException] dan akun tidak dibuat.
-  /// Peran tidak ditentukan oleh aplikasi, melainkan ditentukan oleh server.
+  /// Semua akun baru berperan Anggota. Aplikasi tidak mengirim peran atau kode.
   Future<AuthResponse> daftar({
     required String nama,
     required String email,
     required String password,
-    String? kodePengurus,
   }) async {
-    final kode = kodePengurus?.trim() ?? '';
-    if (kode.isNotEmpty) {
-      final valid = await cekKodePengurus(kode);
-      if (!valid) {
-        throw const KodePengurusSalahException();
-      }
-    }
-
     return await _client.auth.signUp(
       email: email,
       password: password,
       data: {
         'nama_lengkap': nama,
-        'kode_pengurus': kode,
       },
     );
   }
@@ -81,5 +60,42 @@ class AuthRepository {
     }
 
     return Profil.fromJson(response);
+  }
+
+  /// Mengambil daftar seluruh pengguna dari database melalui RPC `daftar_pengguna`.
+  /// Hanya dapat dipanggil oleh pengguna dengan peran Admin.
+  Future<List<PenggunaAdmin>> daftarPengguna() async {
+    final response = await _client.rpc('daftar_pengguna');
+    final list = response as List<dynamic>;
+    return list
+        .map((item) => PenggunaAdmin.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// Mengubah peran pengguna target melalui RPC `ubah_peran`.
+  /// Hanya mengizinkan peran `anggota` atau `pengurus`.
+  /// Melempar [ArgumentError] jika [peranBaru] adalah `admin`.
+  Future<void> ubahPeran({
+    required String userId,
+    required PeranPengguna peranBaru,
+  }) async {
+    if (peranBaru == PeranPengguna.admin) {
+      throw ArgumentError('Peran baru hanya boleh anggota atau pengurus.');
+    }
+    if (peranBaru != PeranPengguna.anggota &&
+        peranBaru != PeranPengguna.pengurus) {
+      throw ArgumentError('Hanya peran anggota atau pengurus yang diizinkan.');
+    }
+
+    final peranString =
+        peranBaru == PeranPengguna.pengurus ? 'pengurus' : 'anggota';
+
+    await _client.rpc(
+      'ubah_peran',
+      params: {
+        'p_user_id': userId,
+        'p_peran_baru': peranString,
+      },
+    );
   }
 }

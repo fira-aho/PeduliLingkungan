@@ -37,8 +37,16 @@ class AuthController extends ChangeNotifier {
   /// Status apakah ada pengguna yang sedang login di Supabase.
   bool get isLoggedIn => _client.auth.currentUser != null;
 
-  /// Status apakah pengguna yang login memiliki peran Pengurus.
+  /// Status apakah pengguna yang login memiliki peran Admin.
+  bool get isAdmin => _profil?.peran == PeranPengguna.admin;
+
+  /// Status apakah pengguna yang login memiliki peran tepat Pengurus.
   bool get isPengurus => _profil?.peran == PeranPengguna.pengurus;
+
+  /// Status apakah pengguna yang login memiliki peran Pengelola (Pengurus atau Admin).
+  bool get isPengelola =>
+      _profil?.peran == PeranPengguna.pengurus ||
+      _profil?.peran == PeranPengguna.admin;
 
   /// Status apakah pengguna yang login memiliki peran Anggota.
   bool get isAnggota => _profil?.peran == PeranPengguna.anggota;
@@ -74,7 +82,6 @@ class AuthController extends ChangeNotifier {
     required String nama,
     required String email,
     required String password,
-    String? kodePengurus,
   }) async {
     _setLoading(true);
     _errorMessage = null;
@@ -84,13 +91,9 @@ class AuthController extends ChangeNotifier {
         nama: nama,
         email: email,
         password: password,
-        kodePengurus: kodePengurus,
       );
       await ambilProfil();
       return true;
-    } on KodePengurusSalahException catch (e) {
-      _errorMessage = e.message;
-      return false;
     } on AuthException catch (e) {
       _errorMessage = terjemahkanAuthException(e);
       return false;

@@ -1,17 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-/// Exception yang dilempar saat kode pengurus tidak valid atau salah.
-class KodePengurusSalahException implements Exception {
-  final String message;
-
-  const KodePengurusSalahException([
-    this.message = 'Kode pengurus tidak valid atau salah.',
-  ]);
-
-  @override
-  String toString() => message;
-}
-
 /// Menerjemahkan [AuthException] dari Supabase ke pesan bahasa Indonesia yang ramah pengguna.
 String terjemahkanAuthException(AuthException exception) {
   final message = exception.message.toLowerCase();
@@ -47,4 +35,15 @@ String terjemahkanAuthException(AuthException exception) {
 
   // 4. Pesan umum untuk kesalahan lain
   return 'Terjadi kesalahan autentikasi: ${exception.message}';
+}
+
+/// Menerjemahkan [PostgrestException] dari pemanggilan fungsi database menjadi pesan untuk pengguna.
+/// Pesan dari server sudah berbahasa Indonesia, jadi tampilkan apa adanya,
+/// dan gunakan pesan umum 'Terjadi kesalahan. Coba lagi.' jika pesannya kosong.
+String terjemahkanPostgrestException(PostgrestException exception) {
+  final message = exception.message.trim();
+  if (message.isEmpty) {
+    return 'Terjadi kesalahan. Coba lagi.';
+  }
+  return message;
 }
