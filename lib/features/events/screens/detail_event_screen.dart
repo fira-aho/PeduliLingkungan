@@ -12,6 +12,7 @@ import '../../auth/data/auth_controller.dart';
 import '../data/event_repository.dart';
 import '../models/event_model.dart';
 import '../models/partisipasi_model.dart';
+import '../data/pengingat_service.dart';
 import 'form_event_screen.dart';
 
 /// Screen 6: Detail Event
@@ -107,6 +108,11 @@ class _DetailEventScreenState extends State<DetailEventScreen> {
         userId: currentUserId,
       );
 
+      // Jadwalkan pengingat lokal H-1 pada perangkat (FR-12)
+      if (_event != null) {
+        await PengingatService().jadwalkanPengingatHMin1(_event!);
+      }
+
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -174,6 +180,9 @@ class _DetailEventScreenState extends State<DetailEventScreen> {
         eventId: widget.eventId,
         userId: currentUserId,
       );
+
+      // Batalkan pengingat lokal H-1 pada perangkat (FR-12)
+      await PengingatService().batalkanPengingat(widget.eventId);
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

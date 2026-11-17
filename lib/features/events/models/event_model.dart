@@ -1,3 +1,4 @@
+import 'package:intl/intl.dart';
 import '../../../core/widgets/status_tag.dart';
 
 /// Pilihan sumber dana yang sah sesuai skema database.
@@ -159,20 +160,31 @@ class EventModel {
     'Des',
   ];
 
-  /// Format tanggal bahasa Indonesia tanpa ketergantungan pada pustaka intl eksternal
+  /// Format tanggal bahasa Indonesia menggunakan package:intl dengan fallback aman
   static String formatTanggalIndonesia(DateTime date, {bool sertakanNamaHari = true}) {
-    final hari = _namaHari[date.weekday - 1];
-    final bulan = _namaBulan[date.month - 1];
-    if (sertakanNamaHari) {
-      return '$hari, ${date.day} $bulan ${date.year}';
+    try {
+      if (sertakanNamaHari) {
+        return DateFormat('EEEE, d MMMM yyyy', 'id_ID').format(date);
+      }
+      return DateFormat('d MMMM yyyy', 'id_ID').format(date);
+    } catch (_) {
+      final hari = _namaHari[date.weekday - 1];
+      final bulan = _namaBulan[date.month - 1];
+      if (sertakanNamaHari) {
+        return '$hari, ${date.day} $bulan ${date.year}';
+      }
+      return '${date.day} $bulan ${date.year}';
     }
-    return '${date.day} $bulan ${date.year}';
   }
 
   /// Format tanggal singkat: '15 Nov 2026'
   static String formatTanggalSingkat(DateTime date) {
-    final bulan = _namaBulanSingkat[date.month - 1];
-    return '${date.day} $bulan ${date.year}';
+    try {
+      return DateFormat('d MMM yyyy', 'id_ID').format(date);
+    } catch (_) {
+      final bulan = _namaBulanSingkat[date.month - 1];
+      return '${date.day} $bulan ${date.year}';
+    }
   }
 
   /// Status event dihitung secara dinamis dari waktu sekarang vs tanggal & jam event (PRD Bab 7)

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../../core/theme/app_colors.dart';
@@ -60,6 +61,7 @@ class _FormEventScreenState extends State<FormEventScreen> {
   @override
   void initState() {
     super.initState();
+    initializeDateFormatting('id_ID', null);
     _repository = widget.repository ?? EventRepository();
 
     final ev = widget.eventToEdit;
@@ -394,7 +396,7 @@ class _FormEventScreenState extends State<FormEventScreen> {
                 title: const Text('Tanggal Pelaksanaan *'),
                 subtitle: Text(
                   _tanggal != null
-                      ? EventModel.formatTanggalIndonesia(_tanggal!)
+                      ? DateFormat('EEEE, d MMMM yyyy', 'id_ID').format(_tanggal!)
                       : 'Belum dipilih',
                   style: AppTextStyles.bodyMedium.copyWith(
                     fontWeight: FontWeight.w600,

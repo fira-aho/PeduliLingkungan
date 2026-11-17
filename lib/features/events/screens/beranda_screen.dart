@@ -153,6 +153,10 @@ class _BerandaScreenState extends State<BerandaScreen> {
                   _BarisEvent(
                     event: _events[i],
                     garisBawah: i < _events.take(4).length - 1,
+                    onTap: () async {
+                      await context.push(Rute.detailEvent(_events[i].id));
+                      _loadEvents();
+                    },
                   ),
             ] else ...[
               if (_isLoading)
@@ -176,7 +180,13 @@ class _BerandaScreenState extends State<BerandaScreen> {
                   ),
                 )
               else if (terdekat != null) ...[
-                _KartuEventTerdekat(event: terdekat),
+                _KartuEventTerdekat(
+                  event: terdekat,
+                  onDaftar: () async {
+                    await context.push(Rute.detailEvent(terdekat.id));
+                    _loadEvents();
+                  },
+                ),
                 if (berikutnya.isNotEmpty) ...[
                   const SizedBox(height: 24),
                   Row(
@@ -206,6 +216,10 @@ class _BerandaScreenState extends State<BerandaScreen> {
                     _BarisEvent(
                       event: berikutnya[i],
                       garisBawah: i < berikutnya.length - 1,
+                      onTap: () async {
+                        await context.push(Rute.detailEvent(berikutnya[i].id));
+                        _loadEvents();
+                      },
                     ),
                 ],
               ] else
@@ -385,8 +399,12 @@ class _TombolLonceng extends StatelessWidget {
 /// Kartu sorotan event terdekat untuk Anggota.
 class _KartuEventTerdekat extends StatelessWidget {
   final EventModel event;
+  final VoidCallback? onDaftar;
 
-  const _KartuEventTerdekat({required this.event});
+  const _KartuEventTerdekat({
+    required this.event,
+    this.onDaftar,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -462,7 +480,7 @@ class _KartuEventTerdekat extends StatelessWidget {
           TombolUtama(
             label: 'Lihat dan Daftar',
             ikonAkhir: Icons.arrow_forward,
-            onPressed: () => context.go(Rute.detailEvent(event.id)),
+            onPressed: onDaftar ?? () => context.push(Rute.detailEvent(event.id)),
           ),
         ],
       ),
@@ -573,16 +591,18 @@ class _PanelPengurus extends StatelessWidget {
 class _BarisEvent extends StatelessWidget {
   final EventModel event;
   final bool garisBawah;
+  final VoidCallback? onTap;
 
   const _BarisEvent({
     required this.event,
     required this.garisBawah,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      onTap: () => context.go(Rute.detailEvent(event.id)),
+      onTap: onTap ?? () => context.push(Rute.detailEvent(event.id)),
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 14),
         decoration: BoxDecoration(

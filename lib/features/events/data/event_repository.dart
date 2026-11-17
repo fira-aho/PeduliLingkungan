@@ -127,7 +127,14 @@ class EventRepository {
   /// Membuat event baru (hanya untuk Pengurus/Admin)
   Future<EventModel> buatEvent(EventModel event) async {
     try {
+      final userId = _client.auth.currentUser?.id;
+      if (userId == null) {
+        throw const EventException('Sesi login tidak ditemukan. Silakan login ulang.');
+      }
+
       final dataToInsert = event.toInsertJson();
+      dataToInsert['dibuat_oleh'] = userId;
+
       final response = await _client
           .from('event')
           .insert(dataToInsert)
@@ -140,6 +147,7 @@ class EventRepository {
 
       return EventModel.fromJson(response);
     } catch (e) {
+      if (e is EventException) rethrow;
       throw EventException('Gagal membuat event: $e');
     }
   }
