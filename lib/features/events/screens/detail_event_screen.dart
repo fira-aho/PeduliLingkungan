@@ -38,6 +38,7 @@ class _DetailEventScreenState extends State<DetailEventScreen> {
 
   EventModel? _event;
   List<PartisipasiModel> _pesertaList = [];
+  List<PanitiaEventModel> _panitiaList = [];
   bool _isLoading = true;
   bool _isActionLoading = false;
   String? _errorMessage;
@@ -71,11 +72,13 @@ class _DetailEventScreenState extends State<DetailEventScreen> {
       );
 
       final peserta = await _repository.getPesertaEvent(widget.eventId);
+      final panitia = await _repository.getPanitiaEvent(widget.eventId);
 
       if (!mounted) return;
       setState(() {
         _event = event;
         _pesertaList = peserta;
+        _panitiaList = panitia;
         _isLoading = false;
       });
     } catch (e) {
@@ -589,6 +592,54 @@ class _DetailEventScreenState extends State<DetailEventScreen> {
               const SizedBox(height: 16),
             ],
 
+            // Susunan Panitia Event (Kontrak Database 06)
+            _buildSectionCard(
+              title: 'Susunan Panitia',
+              child: _panitiaList.isEmpty
+                  ? Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Text(
+                        'Belum ada data susunan panitia.',
+                        style: AppTextStyles.bodySmall.copyWith(color: AppColors.muted),
+                      ),
+                    )
+                  : Column(
+                      children: [
+                        _buildPanitiaRow(
+                          jabatan: 'Ketua',
+                          panitia: _panitiaList.cast<PanitiaEventModel?>().firstWhere(
+                                (p) => p?.jabatan.toLowerCase() == 'ketua',
+                                orElse: () => null,
+                              ),
+                          ikon: Icons.person_pin,
+                        ),
+                        const SizedBox(height: 8),
+                        Divider(height: 1, color: AppColors.border.withValues(alpha: 0.2)),
+                        const SizedBox(height: 8),
+                        _buildPanitiaRow(
+                          jabatan: 'Sekretaris',
+                          panitia: _panitiaList.cast<PanitiaEventModel?>().firstWhere(
+                                (p) => p?.jabatan.toLowerCase() == 'sekretaris',
+                                orElse: () => null,
+                              ),
+                          ikon: Icons.edit_note_outlined,
+                        ),
+                        const SizedBox(height: 8),
+                        Divider(height: 1, color: AppColors.border.withValues(alpha: 0.2)),
+                        const SizedBox(height: 8),
+                        _buildPanitiaRow(
+                          jabatan: 'Bendahara',
+                          panitia: _panitiaList.cast<PanitiaEventModel?>().firstWhere(
+                                (p) => p?.jabatan.toLowerCase() == 'bendahara',
+                                orElse: () => null,
+                              ),
+                          ikon: Icons.account_balance_outlined,
+                        ),
+                      ],
+                    ),
+            ),
+            const SizedBox(height: 16),
+
             // Rencana Biaya & Sumber Dana (FR-23)
             _buildSectionCard(
               title: 'Rencana Biaya & Sumber Dana',
@@ -814,6 +865,41 @@ class _DetailEventScreenState extends State<DetailEventScreen> {
       children: [
         Text(label, style: AppTextStyles.bodySmall.copyWith(color: AppColors.ink)),
         Text(_currencyFormat.format(biaya), style: AppTextStyles.bodyMedium),
+      ],
+    );
+  }
+
+  Widget _buildPanitiaRow({
+    required String jabatan,
+    required PanitiaEventModel? panitia,
+    required IconData ikon,
+  }) {
+    return Row(
+      children: [
+        Icon(ikon, size: 20, color: AppColors.forest),
+        const SizedBox(width: 10),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              jabatan,
+              style: AppTextStyles.labelStamp.copyWith(
+                color: AppColors.muted,
+                fontSize: 11,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              panitia != null
+                  ? '${panitia.namaLengkap} (${panitia.role == 'pengurus' ? 'Pengurus' : 'Anggota'})'
+                  : 'Belum ditentukan',
+              style: AppTextStyles.bodyMedium.copyWith(
+                fontWeight: FontWeight.w600,
+                color: panitia != null ? AppColors.ink : AppColors.muted,
+              ),
+            ),
+          ],
+        ),
       ],
     );
   }

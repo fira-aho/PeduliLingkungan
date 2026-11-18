@@ -384,3 +384,78 @@ class EventModel {
     );
   }
 }
+
+/// Model data panitia event dari tabel `public.panitia_event`.
+class PanitiaEventModel {
+  final String jabatan; // 'ketua', 'sekretaris', 'bendahara'
+  final String userId;
+  final String namaLengkap;
+  final String role;
+
+  const PanitiaEventModel({
+    required this.jabatan,
+    required this.userId,
+    required this.namaLengkap,
+    required this.role,
+  });
+
+  /// Label jabatan yang rapi untuk ditampilkan di UI
+  String get labelJabatan {
+    switch (jabatan.toLowerCase()) {
+      case 'ketua':
+        return 'Ketua';
+      case 'sekretaris':
+        return 'Sekretaris';
+      case 'bendahara':
+        return 'Bendahara';
+      default:
+        return jabatan;
+    }
+  }
+
+  factory PanitiaEventModel.fromJson(Map<String, dynamic> json) {
+    String nama = 'Tanpa Nama';
+    String peran = 'anggota';
+
+    if (json['profiles'] != null && json['profiles'] is Map) {
+      final p = json['profiles'] as Map<String, dynamic>;
+      nama = p['nama_lengkap'] as String? ?? 'Tanpa Nama';
+      peran = p['role'] as String? ?? 'anggota';
+    }
+
+    return PanitiaEventModel(
+      jabatan: json['jabatan'] as String? ?? '',
+      userId: json['user_id'] as String? ?? '',
+      namaLengkap: nama,
+      role: peran,
+    );
+  }
+}
+
+/// Model untuk calon panitia dari tabel `public.profiles`.
+class CalonPanitiaModel {
+  final String id;
+  final String namaLengkap;
+  final String role;
+
+  const CalonPanitiaModel({
+    required this.id,
+    required this.namaLengkap,
+    required this.role,
+  });
+
+  /// Label peran kapital
+  String get labelRole {
+    if (role.toLowerCase() == 'pengurus') return 'Pengurus';
+    if (role.toLowerCase() == 'anggota') return 'Anggota';
+    return role;
+  }
+
+  factory CalonPanitiaModel.fromJson(Map<String, dynamic> json) {
+    return CalonPanitiaModel(
+      id: json['id'] as String? ?? '',
+      namaLengkap: json['nama_lengkap'] as String? ?? 'Tanpa Nama',
+      role: json['role'] as String? ?? 'anggota',
+    );
+  }
+}

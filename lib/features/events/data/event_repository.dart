@@ -13,11 +13,57 @@ class EventException implements Exception {
   String toString() => message;
 }
 
-/// Repository untuk mengelola data event dan partisipasi di Supabase
+/// Repository untuk mengelola data event, panitia, dan partisipasi di Supabase
 class EventRepository {
   final SupabaseClient _client;
 
   EventRepository({SupabaseClient? client}) : _client = client ?? supabase;
+
+  /// Mengambil daftar semua calon panitia dari tabel `public.profiles`
+  /// yang memiliki role 'anggota' atau 'pengurus' urut `nama_lengkap`.
+  Future<List<CalonPanitiaModel>> getCalonPanitia() async {
+    try {
+      final response = await _client
+          .from('profiles')
+          .select('id, nama_lengkap, role')
+          .filter('role', 'in', ['anggota', 'pengurus'])
+          .order('nama_lengkap', ascending: true);
+
+      final rawList = response as List;
+      return rawList
+          .map((item) => CalonPanitiaModel.fromJson(item as Map<String, dynamic>))
+          .toList();
+    } on PostgrestException catch (e) {
+      throw EventException(e.message);
+    } catch (e) {
+      if (e is EventException) rethrow;
+      throw EventException('Gagal memuat calon panitia: $e');
+    }
+  }
+
+  /// Mengambil susunan panitia dari tabel `public.panitia_event` beserta nama_lengkap dari `profiles`.
+  Future<List<PanitiaEventModel>> getPanitiaEvent(String eventId) async {
+    try {
+      final response = await _client
+          .from('panitia_event')
+          .select('''
+            jabatan,
+            user_id,
+            profiles:user_id(nama_lengkap, role)
+          ''')
+          .eq('event_id', eventId);
+
+      final rawList = response as List;
+      return rawList
+          .map((item) => PanitiaEventModel.fromJson(item as Map<String, dynamic>))
+          .toList();
+    } on PostgrestException catch (e) {
+      throw EventException(e.message);
+    } catch (e) {
+      if (e is EventException) rethrow;
+      throw EventException('Gagal memuat susunan panitia: $e');
+    }
+  }
 
   /// Mengambil daftar semua event.
   /// Dapat difilter berdasarkan [searchQuery], [filterTanggal], [filterStatus], dan user aktif [currentUserId].
@@ -69,6 +115,8 @@ class EventRepository {
       }
 
       return events;
+    } on PostgrestException catch (e) {
+      throw EventException(e.message);
     } catch (e) {
       if (e is EventException) rethrow;
       throw EventException('Gagal memuat daftar event: $e');
@@ -95,7 +143,10 @@ class EventRepository {
         response,
         currentUserId: currentUserId,
       );
+    } on PostgrestException catch (e) {
+      throw EventException(e.message);
     } catch (e) {
+      if (e is EventException) rethrow;
       throw EventException('Gagal memuat detail event: $e');
     }
   }
@@ -119,36 +170,74 @@ class EventRepository {
       return list
           .map((item) => PartisipasiModel.fromJson(item as Map<String, dynamic>))
           .toList();
+    } on PostgrestException catch (e) {
+      throw EventException(e.message);
     } catch (e) {
+      if (e is EventException) rethrow;
       throw EventException('Gagal memuat daftar peserta: $e');
     }
   }
 
-  /// Membuat event baru (hanya untuk Pengurus/Admin)
-  Future<EventModel> buatEvent(EventModel event) async {
+  /// Membuat event baru melalui RPC `buat_event` sesuai migrasi 06 & PRD/ERD.
+  /// Wajib menyertakan [ketuaId], [sekretarisId], dan [bendaharaId].
+  Future<EventModel> buatEvent({
+    required EventModel event,
+    required String ketuaId,
+    required String sekretarisId,
+    required String bendaharaId,
+  }) async {
     try {
-      final userId = _client.auth.currentUser?.id;
-      if (userId == null) {
-        throw const EventException('Sesi login tidak ditemukan. Silakan login ulang.');
-      }
+      final tanggalStr =
+          "${event.tanggal.year.toString().padLeft(4, '0')}-${event.tanggal.month.toString().padLeft(2, '0')}-${event.tanggal.day.toString().padLeft(2, '0')}";
 
-      final dataToInsert = event.toInsertJson();
-      dataToInsert['dibuat_oleh'] = userId;
+      final newEventId = await _client.rpc('buat_event', params: {
+        'p_judul': event.judul,
+        'p_deskripsi': event.deskripsi,
+        'p_lokasi_teks': event.lokasiTeks,
+        'p_lat': event.lat,
+        'p_lng': event.lng,
+        'p_tanggal': tanggalStr,
+        'p_jam_mulai': event.jamMulai,
+        'p_jam_selesai': event.jamSelesai,
+        'p_kuota': event.kuota,
+        'p_perlengkapan': event.perlengkapan,
+        'p_biaya_peralatan': event.biayaPeralatan,
+        'p_biaya_konsumsi': event.biayaKonsumsi,
+        'p_biaya_lainnya': event.biayaLainnya,
+        'p_sumber_dana': event.sumberDana,
+        'p_ketua': ketuaId,
+        'p_sekretaris': sekretarisId,
+        'p_bendahara': bendaharaId,
+      });
 
-      final response = await _client
-          .from('event')
-          .insert(dataToInsert)
-          .select('''
-            *,
-            profiles:dibuat_oleh(nama_lengkap),
-            partisipasi(id, user_id)
-          ''')
-          .single();
-
-      return EventModel.fromJson(response);
+      return await getEventDetail(newEventId as String);
+    } on PostgrestException catch (e) {
+      throw EventException(e.message);
     } catch (e) {
       if (e is EventException) rethrow;
       throw EventException('Gagal membuat event: $e');
+    }
+  }
+
+  /// Menetapkan atau mengganti susunan panitia pada event yang sudah ada via RPC `tetapkan_panitia`.
+  Future<void> tetapkanPanitia({
+    required String eventId,
+    required String ketuaId,
+    required String sekretarisId,
+    required String bendaharaId,
+  }) async {
+    try {
+      await _client.rpc('tetapkan_panitia', params: {
+        'p_event_id': eventId,
+        'p_ketua': ketuaId,
+        'p_sekretaris': sekretarisId,
+        'p_bendahara': bendaharaId,
+      });
+    } on PostgrestException catch (e) {
+      throw EventException(e.message);
+    } catch (e) {
+      if (e is EventException) rethrow;
+      throw EventException('Gagal menetapkan panitia: $e');
     }
   }
 
@@ -171,7 +260,10 @@ class EventRepository {
           .single();
 
       return EventModel.fromJson(response);
+    } on PostgrestException catch (e) {
+      throw EventException(e.message);
     } catch (e) {
+      if (e is EventException) rethrow;
       throw EventException('Gagal memperbarui event: $e');
     }
   }
@@ -182,7 +274,10 @@ class EventRepository {
       await _client.from('event').update({
         'dibatalkan': true,
       }).eq('id', eventId);
+    } on PostgrestException catch (e) {
+      throw EventException(e.message);
     } catch (e) {
+      if (e is EventException) rethrow;
       throw EventException('Gagal membatalkan event: $e');
     }
   }
@@ -216,6 +311,8 @@ class EventRepository {
         'event_id': eventId,
         'user_id': userId,
       });
+    } on PostgrestException catch (e) {
+      throw EventException(e.message);
     } catch (e) {
       if (e is EventException) rethrow;
       throw EventException('Gagal mendaftar event: $e');
@@ -233,7 +330,10 @@ class EventRepository {
           .delete()
           .eq('event_id', eventId)
           .eq('user_id', userId);
+    } on PostgrestException catch (e) {
+      throw EventException(e.message);
     } catch (e) {
+      if (e is EventException) rethrow;
       throw EventException('Gagal membatalkan pendaftaran: $e');
     }
   }

@@ -14,6 +14,8 @@ import '../models/event_model.dart';
 ///
 /// Digunakan oleh Pengurus/Admin untuk membuat event baru secara langsung (FR-03)
 /// atau memperbarui detail event yang sudah ada (FR-15, FR-23).
+/// Sesuai kontrak database terbaru (06_panitia_notifikasi_tugas.sql), pembuatan event
+/// dan penetapan panitia wajib mengisi 3 posisi panitia yang berbeda (Ketua, Sekretaris, Bendahara).
 class FormEventScreen extends StatefulWidget {
   final EventModel? eventToEdit;
   final EventRepository? repository;
@@ -49,6 +51,15 @@ class _FormEventScreenState extends State<FormEventScreen> {
   TimeOfDay? _jamMulai;
   TimeOfDay? _jamSelesai;
   SumberDanaEvent _sumberDana = SumberDanaEvent.swadaya;
+
+  // Calon panitia & pilihan panitia
+  List<CalonPanitiaModel> _daftarCalonPanitia = [];
+  bool _isLoadingCalonPanitia = true;
+  String? _errorCalonPanitia;
+
+  String? _selectedKetuaId;
+  String? _selectedSekretarisId;
+  String? _selectedBendaharaId;
 
   bool _isLoading = false;
 
@@ -113,6 +124,48 @@ class _FormEventScreenState extends State<FormEventScreen> {
       _tanggal = DateTime.now().add(const Duration(days: 3));
       _jamMulai = const TimeOfDay(hour: 8, minute: 0);
       _jamSelesai = const TimeOfDay(hour: 11, minute: 0);
+    }
+
+    _loadDataPanitia();
+  }
+
+  Future<void> _loadDataPanitia() async {
+    try {
+      final calon = await _repository.getCalonPanitia();
+
+      String? ketuaId;
+      String? sekretarisId;
+      String? bendaharaId;
+
+      if (widget.isEditMode && widget.eventToEdit != null) {
+        final panitiaList =
+            await _repository.getPanitiaEvent(widget.eventToEdit!.id);
+        for (final p in panitiaList) {
+          final j = p.jabatan.toLowerCase();
+          if (j == 'ketua') {
+            ketuaId = p.userId;
+          } else if (j == 'sekretaris') {
+            sekretarisId = p.userId;
+          } else if (j == 'bendahara') {
+            bendaharaId = p.userId;
+          }
+        }
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _daftarCalonPanitia = calon;
+        _selectedKetuaId = ketuaId;
+        _selectedSekretarisId = sekretarisId;
+        _selectedBendaharaId = bendaharaId;
+        _isLoadingCalonPanitia = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _errorCalonPanitia = e.toString();
+        _isLoadingCalonPanitia = false;
+      });
     }
   }
 
@@ -221,6 +274,31 @@ class _FormEventScreenState extends State<FormEventScreen> {
       return;
     }
 
+    // Validasi panitia
+    if (_selectedKetuaId == null ||
+        _selectedSekretarisId == null ||
+        _selectedBendaharaId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Ketiga jabatan panitia (Ketua, Sekretaris, Bendahara) wajib dipilih.'),
+          backgroundColor: AppColors.brick,
+        ),
+      );
+      return;
+    }
+
+    if (_selectedKetuaId == _selectedSekretarisId ||
+        _selectedKetuaId == _selectedBendaharaId ||
+        _selectedSekretarisId == _selectedBendaharaId) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Ketua, Sekretaris, dan Bendahara harus diisi oleh 3 orang yang berbeda.'),
+          backgroundColor: AppColors.brick,
+        ),
+      );
+      return;
+    }
+
     final auth = context.read<AuthController>();
     final userId = auth.profil?.id;
 
@@ -273,12 +351,21 @@ class _FormEventScreenState extends State<FormEventScreen> {
           sumberDana: _sumberDana.kode,
         );
 
+        // 1. Update data event
         await _repository.ubahEvent(updatedEvent);
+
+        // 2. Tetapkan panitia baru/terpilih via RPC
+        await _repository.tetapkanPanitia(
+          eventId: evLama.id,
+          ketuaId: _selectedKetuaId!,
+          sekretarisId: _selectedSekretarisId!,
+          bendaharaId: _selectedBendaharaId!,
+        );
 
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Perubahan event berhasil disimpan!'),
+            content: Text('Perubahan event dan susunan panitia berhasil disimpan!'),
             backgroundColor: AppColors.forest,
           ),
         );
@@ -306,12 +393,17 @@ class _FormEventScreenState extends State<FormEventScreen> {
           diubahPada: DateTime.now(),
         );
 
-        await _repository.buatEvent(newEvent);
+        await _repository.buatEvent(
+          event: newEvent,
+          ketuaId: _selectedKetuaId!,
+          sekretarisId: _selectedSekretarisId!,
+          bendaharaId: _selectedBendaharaId!,
+        );
 
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Event baru berhasil diterbitkan!'),
+            content: Text('Event baru berhasil diterbitkan beserta panitia!'),
             backgroundColor: AppColors.forest,
           ),
         );
@@ -487,7 +579,135 @@ class _FormEventScreenState extends State<FormEventScreen> {
               ),
               const SizedBox(height: 24),
 
-              // Bagian 3: Peserta & Perlengkapan
+              // Bagian 3: Susunan Panitia Event (Kontrak Database 06)
+              _buildSectionHeader('Susunan Panitia Event *'),
+              const SizedBox(height: 4),
+              Text(
+                'Wajib diisi oleh 3 orang berbeda dari Anggota atau Pengurus.',
+                style: AppTextStyles.bodySmall.copyWith(color: AppColors.muted),
+              ),
+              const SizedBox(height: 12),
+
+              if (_isLoadingCalonPanitia)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 16),
+                  child: Center(
+                    child: CircularProgressIndicator(color: AppColors.forest),
+                  ),
+                )
+              else if (_errorCalonPanitia != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Text(
+                    'Gagal memuat calon panitia: $_errorCalonPanitia',
+                    style: AppTextStyles.bodySmall.copyWith(color: AppColors.brick),
+                  ),
+                )
+              else ...[
+                // Dropdown Ketua
+                DropdownButtonFormField<String>(
+                  initialValue: _selectedKetuaId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Ketua Panitia *',
+                    prefixIcon: Icon(Icons.person_pin, color: AppColors.forest),
+                  ),
+                  items: _daftarCalonPanitia.map((c) {
+                    return DropdownMenuItem<String>(
+                      value: c.id,
+                      child: Text(
+                        '${c.namaLengkap} (${c.labelRole})',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    );
+                  }).toList(),
+                  onChanged: (val) {
+                    setState(() {
+                      _selectedKetuaId = val;
+                    });
+                  },
+                  validator: (val) {
+                    if (val == null || val.isEmpty) {
+                      return 'Ketua panitia wajib dipilih';
+                    }
+                    if (val == _selectedSekretarisId || val == _selectedBendaharaId) {
+                      return 'Ketua tidak boleh sama dengan posisi lain';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 14),
+
+                // Dropdown Sekretaris
+                DropdownButtonFormField<String>(
+                  initialValue: _selectedSekretarisId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Sekretaris *',
+                    prefixIcon: Icon(Icons.edit_note_outlined, color: AppColors.forest),
+                  ),
+                  items: _daftarCalonPanitia.map((c) {
+                    return DropdownMenuItem<String>(
+                      value: c.id,
+                      child: Text(
+                        '${c.namaLengkap} (${c.labelRole})',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    );
+                  }).toList(),
+                  onChanged: (val) {
+                    setState(() {
+                      _selectedSekretarisId = val;
+                    });
+                  },
+                  validator: (val) {
+                    if (val == null || val.isEmpty) {
+                      return 'Sekretaris wajib dipilih';
+                    }
+                    if (val == _selectedKetuaId || val == _selectedBendaharaId) {
+                      return 'Sekretaris tidak boleh sama dengan posisi lain';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 14),
+
+                // Dropdown Bendahara
+                DropdownButtonFormField<String>(
+                  initialValue: _selectedBendaharaId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Bendahara *',
+                    prefixIcon: Icon(Icons.account_balance_outlined, color: AppColors.forest),
+                  ),
+                  items: _daftarCalonPanitia.map((c) {
+                    return DropdownMenuItem<String>(
+                      value: c.id,
+                      child: Text(
+                        '${c.namaLengkap} (${c.labelRole})',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    );
+                  }).toList(),
+                  onChanged: (val) {
+                    setState(() {
+                      _selectedBendaharaId = val;
+                    });
+                  },
+                  validator: (val) {
+                    if (val == null || val.isEmpty) {
+                      return 'Bendahara wajib dipilih';
+                    }
+                    if (val == _selectedKetuaId || val == _selectedSekretarisId) {
+                      return 'Bendahara tidak boleh sama dengan posisi lain';
+                    }
+                    return null;
+                  },
+                ),
+              ],
+              const SizedBox(height: 24),
+
+              // Bagian 4: Peserta & Perlengkapan
               _buildSectionHeader('Peserta & Perlengkapan'),
               const SizedBox(height: 12),
 
@@ -524,7 +744,7 @@ class _FormEventScreenState extends State<FormEventScreen> {
               ),
               const SizedBox(height: 24),
 
-              // Bagian 4: Rencana Biaya & Sumber Dana (FR-23)
+              // Bagian 5: Rencana Biaya & Sumber Dana (FR-23)
               _buildSectionHeader('Rencana Biaya & Sumber Dana'),
               const SizedBox(height: 4),
               Text(
