@@ -6,13 +6,13 @@ enum PeranPengguna {
 
   /// Mengonversi nilai teks role dari database ke [PeranPengguna].
   static PeranPengguna fromString(String? role) {
-    final r = role?.trim().toLowerCase();
-    if (r == 'pengurus') {
-      return PeranPengguna.pengurus;
+    switch (role?.trim().toLowerCase()) {
+      case 'pengurus':
+        return PeranPengguna.pengurus;
+      case 'admin':
+        return PeranPengguna.admin;
+      default:
+        return PeranPengguna.anggota;
     }
-    if (r == 'admin') {
-      return PeranPengguna.admin;
-    }
-    return PeranPengguna.anggota;
   }
 }
