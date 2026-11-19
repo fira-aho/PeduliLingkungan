@@ -13,11 +13,13 @@ abstract final class Rute {
   static const usulanMasuk = '/usulan-masuk';
   static const profil = '/profil';
   static const notifikasi = '/notifikasi';
+  static const kelolaPengguna = '/kelola-pengguna';
+  static const gantiPassword = '/ganti-password';
 
   static String detailEvent(String id) => '/event/$id';
 }
 
-/// Rute yang hanya boleh dibuka Pengurus (FR-19).
+/// Rute yang hanya boleh dibuka Pengurus dan Admin (FR-19). Admin memiliki seluruh hak Pengurus.
 /// Pemegang paket lain: kabari pemegang Paket 2 untuk menambah pola saat membuat layar Pengurus baru.
 final List<RegExp> _polaKhususPengurus = [
   RegExp(r'^/usulan-masuk(/.*)?$'), // Daftar dan Detail Usulan Masuk, Formulir Persetujuan
@@ -25,10 +27,15 @@ final List<RegExp> _polaKhususPengurus = [
   RegExp(r'^/event/[^/]+/ubah$'), // Form Edit Event
 ];
 
-/// Rute yang hanya untuk Anggota (Usulan Saya, Form Ajukan Usulan, Pusat Notifikasi).
+/// Rute yang hanya boleh dibuka Admin (FR-27, FR-28).
+final List<RegExp> _polaKhususAdmin = [
+  RegExp(r'^/kelola-pengguna$'), // Layar 26 Kelola Pengguna
+];
+
+/// Rute yang hanya untuk Anggota (Usulan Saya, Form Ajukan Usulan).
+/// Pusat Notifikasi dan Ganti Password terbuka untuk semua peran (PRD v1.0).
 final List<RegExp> _polaKhususAnggota = [
   RegExp(r'^/usulan(/.*)?$'),
-  RegExp(r'^/notifikasi$'),
 ];
 
 const _ruteTamu = {Rute.masuk, Rute.daftar};
@@ -62,14 +69,20 @@ String? tentukanRedirect({
     return Rute.beranda;
   }
 
-  if (peran == PeranPengguna.anggota &&
-      _polaKhususPengurus.any((pola) => pola.hasMatch(lokasi))) {
+  // Admin memakai tampilan dan hak Pengurus, ditambah layar khusus Admin.
+  final pengelola = peran == PeranPengguna.pengurus || peran == PeranPengguna.admin;
+
+  if (peran != PeranPengguna.admin &&
+      _polaKhususAdmin.any((pola) => pola.hasMatch(lokasi))) {
     return Rute.beranda;
   }
 
-  if (peran == PeranPengguna.pengurus &&
-      _polaKhususAnggota.any((pola) => pola.hasMatch(lokasi))) {
-    // Tab ketiga milik Anggota diarahkan ke padanannya untuk Pengurus.
+  if (!pengelola && _polaKhususPengurus.any((pola) => pola.hasMatch(lokasi))) {
+    return Rute.beranda;
+  }
+
+  if (pengelola && _polaKhususAnggota.any((pola) => pola.hasMatch(lokasi))) {
+    // Tab ketiga milik Anggota diarahkan ke padanannya untuk Pengurus dan Admin.
     return lokasi == Rute.usulanSaya ? Rute.usulanMasuk : Rute.beranda;
   }
 

@@ -4,7 +4,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 
 /// Navigasi bawah aplikasi. Isi tab ketiga menyesuaikan peran:
-/// Anggota melihat "Usulan" (Usulan Saya), Pengurus melihat "Usulan Masuk".
+/// Anggota melihat "Usulan" (Usulan Saya), Pengurus dan Admin melihat "Usulan Masuk".
 ///
 /// Urutan indeks tetap untuk kedua peran: 0 Beranda, 1 Event, 2 Usulan / Usulan Masuk, 3 Profil.
 /// Indeks dibuat sama supaya mudah dipasangkan dengan cabang router.
@@ -23,7 +23,7 @@ class AppBottomNav extends StatelessWidget {
   List<_ItemNav> get _daftarItem => [
         const _ItemNav('Beranda', Icons.nature_people_outlined, Icons.nature_people),
         const _ItemNav('Event', Icons.event_outlined, Icons.event),
-        peran == PeranPengguna.pengurus
+        peran == PeranPengguna.pengurus || peran == PeranPengguna.admin
             ? const _ItemNav('Usulan Masuk', Icons.inbox_outlined, Icons.inbox)
             : const _ItemNav('Usulan', Icons.add_task, Icons.add_task),
         const _ItemNav('Profil', Icons.person_outline, Icons.person),
