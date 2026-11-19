@@ -6,16 +6,16 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/date_stamp.dart';
+import '../../../core/widgets/lonceng_notifikasi.dart';
+import '../../../core/widgets/pratinjau_peta.dart';
 import '../../../core/widgets/status_tag.dart';
 import '../../../core/widgets/tombol_utama.dart';
 import '../../auth/data/auth_controller.dart';
 import '../data/event_repository.dart';
 import '../models/event_model.dart';
 
-// TODO(Fase 5): ganti dengan jumlah notifikasi belum dibaca dari tabel notifikasi (Paket 5).
-const _contohBelumDibaca = 0;
-
-/// Layar 4: Beranda (frame 4 untuk Anggota, F1 untuk Pengurus).
+/// Layar 4: Beranda (frame 4 untuk Anggota, F1 untuk Pengurus dan Admin).
+/// Setiap kartu event punya "Lihat detail" yang membuka Panel Ringkasan Event di tempat (F18, FR-37).
 class BerandaScreen extends StatefulWidget {
   final EventRepository? repository;
 
@@ -33,6 +33,9 @@ class _BerandaScreenState extends State<BerandaScreen> {
   List<EventModel> _events = [];
   bool _isLoading = true;
   String? _errorMessage;
+
+  /// Dinaikkan saat Beranda ditarik untuk dimuat ulang, supaya lencana lonceng ikut dihitung ulang.
+  int _versiLonceng = 0;
 
   @override
   void initState() {
@@ -87,7 +90,10 @@ class _BerandaScreenState extends State<BerandaScreen> {
       child: RefreshIndicator(
         color: AppColors.forest,
         backgroundColor: AppColors.bone,
-        onRefresh: _loadEvents,
+        onRefresh: () async {
+          setState(() => _versiLonceng++);
+          await _loadEvents();
+        },
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
@@ -95,7 +101,8 @@ class _BerandaScreenState extends State<BerandaScreen> {
             _Header(
               nama: namaDepan,
               pengurus: pengurus,
-              belumDibaca: _contohBelumDibaca,
+              admin: auth.isAdmin,
+              lonceng: LoncengNotifikasi(key: ValueKey(_versiLonceng)),
             ),
             const SizedBox(height: 16),
             if (pengurus) ...[
@@ -152,6 +159,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
                 for (var i = 0; i < _events.take(4).length; i++)
                   _BarisEvent(
                     event: _events[i],
+                    repository: _repository,
                     garisBawah: i < _events.take(4).length - 1,
                     onTap: () async {
                       await context.push(Rute.detailEvent(_events[i].id));
@@ -182,6 +190,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
               else if (terdekat != null) ...[
                 _KartuEventTerdekat(
                   event: terdekat,
+                  repository: _repository,
                   onDaftar: () async {
                     await context.push(Rute.detailEvent(terdekat.id));
                     _loadEvents();
@@ -215,6 +224,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
                   for (var i = 0; i < berikutnya.length; i++)
                     _BarisEvent(
                       event: berikutnya[i],
+                      repository: _repository,
                       garisBawah: i < berikutnya.length - 1,
                       onTap: () async {
                         await context.push(Rute.detailEvent(berikutnya[i].id));
@@ -272,16 +282,18 @@ class _BerandaScreenState extends State<BerandaScreen> {
   }
 }
 
-/// Sapaan, lalu lonceng notifikasi (Anggota) atau tag peran (Pengurus).
+/// Sapaan, tag peran (Pengurus dan Admin), dan lonceng notifikasi untuk semua peran.
 class _Header extends StatelessWidget {
   final String nama;
   final bool pengurus;
-  final int belumDibaca;
+  final bool admin;
+  final Widget lonceng;
 
   const _Header({
     required this.nama,
     required this.pengurus,
-    required this.belumDibaca,
+    required this.admin,
+    required this.lonceng,
   });
 
   @override
@@ -323,91 +335,46 @@ class _Header extends StatelessWidget {
                     Border.all(color: AppColors.forest.withValues(alpha: 0.4)),
               ),
               child: Text(
-                'PENGURUS',
+                admin ? 'ADMIN' : 'PENGURUS',
                 style: AppTextStyles.labelStamp.copyWith(
                   color: AppColors.forest,
                   height: 1.4,
                 ),
               ),
             ),
-          ] else
-            _TombolLonceng(belumDibaca: belumDibaca),
+          ],
+          // Lonceng untuk semua peran (PRD v1.0): Pengurus juga menerima notifikasi usulan masuk.
+          lonceng,
         ],
       ),
     );
   }
 }
 
-/// Lonceng notifikasi dengan lencana jumlah belum dibaca (khusus Anggota, FR-25).
-class _TombolLonceng extends StatelessWidget {
-  final int belumDibaca;
-
-  const _TombolLonceng({required this.belumDibaca});
-
-  @override
-  Widget build(BuildContext context) {
-    final label = belumDibaca > 0
-        ? 'Notifikasi, $belumDibaca belum dibaca'
-        : 'Notifikasi';
-
-    return Semantics(
-      label: label,
-      button: true,
-      excludeSemantics: true,
-      child: SizedBox(
-        width: 48,
-        height: 48,
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: IconButton(
-                onPressed: () => context.push(Rute.notifikasi),
-                color: AppColors.forest,
-                icon: const Icon(Icons.notifications_outlined),
-              ),
-            ),
-            if (belumDibaca > 0)
-              Positioned(
-                top: 6,
-                right: 6,
-                child: IgnorePointer(
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                    decoration: BoxDecoration(
-                      color: AppColors.forest,
-                      borderRadius: BorderRadius.circular(3),
-                    ),
-                    child: Text(
-                      belumDibaca > 9 ? '9+' : '$belumDibaca',
-                      style: AppTextStyles.labelStamp.copyWith(
-                        fontSize: 10,
-                        color: AppColors.bone,
-                        letterSpacing: 0,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Kartu sorotan event terdekat untuk Anggota.
-class _KartuEventTerdekat extends StatelessWidget {
+/// Kartu sorotan event terdekat untuk Anggota. "Lihat detail" membuka Panel Ringkasan Event (F18).
+class _KartuEventTerdekat extends StatefulWidget {
   final EventModel event;
+  final EventRepository repository;
   final VoidCallback? onDaftar;
 
   const _KartuEventTerdekat({
     required this.event,
+    required this.repository,
     this.onDaftar,
   });
 
   @override
+  State<_KartuEventTerdekat> createState() => _KartuEventTerdekatState();
+}
+
+class _KartuEventTerdekatState extends State<_KartuEventTerdekat> {
+  bool _terbuka = false;
+
+  @override
   Widget build(BuildContext context) {
+    final event = widget.event;
+    final onDaftar = widget.onDaftar;
+
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -457,33 +424,219 @@ class _KartuEventTerdekat extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 16),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.only(top: 8),
-            decoration: BoxDecoration(
-              border: Border(
-                top: BorderSide(color: AppColors.border.withValues(alpha: 0.2)),
+          if (_terbuka)
+            _PanelRingkasanEvent(event: event, repository: widget.repository)
+          else
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.only(top: 8),
+              decoration: BoxDecoration(
+                border: Border(
+                  top: BorderSide(color: AppColors.border.withValues(alpha: 0.2)),
+                ),
+              ),
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                spacing: 12,
+                runSpacing: 4,
+                children: [
+                  _Keterangan(ikon: Icons.schedule, teks: event.rentangJam),
+                  _Keterangan(
+                      ikon: Icons.group_outlined, teks: event.teksPeserta),
+                ],
               ),
             ),
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              spacing: 12,
-              runSpacing: 4,
-              children: [
-                _Keterangan(ikon: Icons.schedule, teks: event.rentangJam),
-                _Keterangan(
-                    ikon: Icons.group_outlined, teks: event.teksPeserta),
-              ],
-            ),
-          ),
           const SizedBox(height: 16),
           TombolUtama(
             label: 'Lihat dan Daftar',
             ikonAkhir: Icons.arrow_forward,
             onPressed: onDaftar ?? () => context.push(Rute.detailEvent(event.id)),
           ),
+          Center(
+            child: _TautanDetail(
+              terbuka: _terbuka,
+              onTap: () => setState(() => _terbuka = !_terbuka),
+            ),
+          ),
         ],
       ),
+    );
+  }
+}
+
+/// Tautan "Lihat detail" (panah ke bawah) atau "Tutup detail" (panah ke atas).
+class _TautanDetail extends StatelessWidget {
+  final bool terbuka;
+  final VoidCallback onTap;
+
+  const _TautanDetail({
+    required this.terbuka,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.statusTag),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                terbuka ? 'Tutup detail' : 'Lihat detail',
+                style: AppTextStyles.labelLarge.copyWith(color: AppColors.forest),
+              ),
+              const SizedBox(width: 2),
+              Icon(
+                terbuka ? Icons.expand_less : Icons.expand_more,
+                size: 20,
+                color: AppColors.forest,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Panel Ringkasan Event (F18, FR-37): deskripsi, jam, kuota, panitia, peta mini,
+/// dan tombol Buka di Google Maps. Panitia dimuat dari `panitia_event` saat panel dibuka.
+class _PanelRingkasanEvent extends StatefulWidget {
+  final EventModel event;
+  final EventRepository repository;
+
+  const _PanelRingkasanEvent({
+    required this.event,
+    required this.repository,
+  });
+
+  @override
+  State<_PanelRingkasanEvent> createState() => _PanelRingkasanEventState();
+}
+
+class _PanelRingkasanEventState extends State<_PanelRingkasanEvent> {
+  static const _urutanJabatan = ['ketua', 'sekretaris', 'bendahara'];
+
+  late final Future<List<PanitiaEventModel>> _panitia =
+      widget.repository.getPanitiaEvent(widget.event.id);
+
+  String get _teksKuota {
+    final e = widget.event;
+    return e.kuota != null
+        ? 'Kuota: ${e.jumlahPeserta} / ${e.kuota} relawan'
+        : 'Kuota: tanpa batas (${e.jumlahPeserta} relawan terdaftar)';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final event = widget.event;
+    final garis = BorderSide(color: AppColors.border.withValues(alpha: 0.2));
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (event.deskripsi.trim().isNotEmpty) ...[
+          Text(event.deskripsi, style: AppTextStyles.bodyMedium),
+          const SizedBox(height: 12),
+        ],
+        Container(
+          padding: const EdgeInsets.only(top: 12),
+          decoration: BoxDecoration(border: Border(top: garis)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _BarisInfo(ikon: Icons.schedule, teks: event.rentangJam),
+              const SizedBox(height: 8),
+              _BarisInfo(ikon: Icons.group_outlined, teks: _teksKuota),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.only(top: 12),
+          decoration: BoxDecoration(border: Border(top: garis)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'PANITIA EVENT',
+                style: AppTextStyles.labelStamp.copyWith(
+                  color: AppColors.muted,
+                  letterSpacing: 1.1,
+                ),
+              ),
+              const SizedBox(height: 6),
+              FutureBuilder<List<PanitiaEventModel>>(
+                future: _panitia,
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState != ConnectionState.done) {
+                    return Text('Memuat panitia...', style: AppTextStyles.bodySmall);
+                  }
+                  if (snapshot.hasError) {
+                    return Text('Panitia belum dapat dimuat.', style: AppTextStyles.bodySmall);
+                  }
+                  final daftar = [...?snapshot.data]..sort((a, b) =>
+                      _urutanJabatan.indexOf(a.jabatan.toLowerCase())
+                          .compareTo(_urutanJabatan.indexOf(b.jabatan.toLowerCase())));
+                  if (daftar.isEmpty) {
+                    return Text('Panitia belum ditetapkan.', style: AppTextStyles.bodySmall);
+                  }
+                  return Column(
+                    children: [
+                      for (final p in daftar)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 2),
+                          child: Row(
+                            children: [
+                              Text('${p.labelJabatan}:', style: AppTextStyles.bodySmall),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  p.namaLengkap,
+                                  textAlign: TextAlign.right,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTextStyles.bodyMedium.copyWith(fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        PratinjauPeta(lat: event.lat, lng: event.lng, lokasi: event.lokasiTeks),
+      ],
+    );
+  }
+}
+
+class _BarisInfo extends StatelessWidget {
+  final IconData ikon;
+  final String teks;
+
+  const _BarisInfo({
+    required this.ikon,
+    required this.teks,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(ikon, size: 18, color: AppColors.forest),
+        const SizedBox(width: 8),
+        Expanded(child: Text(teks, style: AppTextStyles.bodyMedium)),
+      ],
     );
   }
 }
@@ -587,75 +740,119 @@ class _PanelPengurus extends StatelessWidget {
   }
 }
 
-/// Satu baris ringkas di daftar "Event berikutnya".
-class _BarisEvent extends StatelessWidget {
+/// Satu baris ringkas di daftar event. Ketuk baris untuk membuka Detail Event,
+/// atau "Lihat detail" untuk membuka Panel Ringkasan Event di tempat (F18).
+class _BarisEvent extends StatefulWidget {
   final EventModel event;
+  final EventRepository repository;
   final bool garisBawah;
   final VoidCallback? onTap;
 
   const _BarisEvent({
     required this.event,
+    required this.repository,
     required this.garisBawah,
     this.onTap,
   });
 
   @override
+  State<_BarisEvent> createState() => _BarisEventState();
+}
+
+class _BarisEventState extends State<_BarisEvent> {
+  bool _terbuka = false;
+
+  @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap ?? () => context.push(Rute.detailEvent(event.id)),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        decoration: BoxDecoration(
-          border: garisBawah
-              ? Border(
-                  bottom: BorderSide(
-                      color: AppColors.border.withValues(alpha: 0.25)),
-                )
-              : null,
-        ),
-        child: Row(
-          children: [
-            DateStamp(tanggal: event.tanggal),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
+    final event = widget.event;
+
+    return Container(
+      decoration: BoxDecoration(
+        border: widget.garisBawah
+            ? Border(
+                bottom: BorderSide(
+                    color: AppColors.border.withValues(alpha: 0.25)),
+              )
+            : null,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InkWell(
+            onTap: widget.onTap ?? () => context.push(Rute.detailEvent(event.id)),
+            child: Padding(
+              padding: const EdgeInsets.only(top: 14, bottom: 4),
+              child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          event.judul,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTextStyles.titleMedium
-                              .copyWith(color: AppColors.ink),
+                  DateStamp(tanggal: event.tanggal),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                event.judul,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTextStyles.titleMedium
+                                    .copyWith(color: AppColors.ink),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            StatusTag(jenis: event.status),
+                          ],
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      StatusTag(jenis: event.status),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      const Icon(Icons.location_on_outlined,
-                          size: 16, color: AppColors.muted),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          event.lokasiTeks,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTextStyles.bodySmall,
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            const Icon(Icons.location_on_outlined,
+                                size: 16, color: AppColors.muted),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                event.lokasiTeks,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTextStyles.bodySmall,
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ],
               ),
             ),
-          ],
-        ),
+          ),
+          // Tautan sejajar dengan judul (lebar stempel 50 + jarak 14).
+          Padding(
+            padding: const EdgeInsets.only(left: 60),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: _TautanDetail(
+                terbuka: _terbuka,
+                onTap: () => setState(() => _terbuka = !_terbuka),
+              ),
+            ),
+          ),
+          if (_terbuka)
+            Container(
+              margin: const EdgeInsets.only(bottom: 14),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: AppColors.cardTint,
+                borderRadius: BorderRadius.circular(AppRadius.card),
+                border: Border.all(color: AppColors.border.withValues(alpha: 0.3)),
+              ),
+              child: _PanelRingkasanEvent(event: event, repository: widget.repository),
+            )
+          else
+            const SizedBox(height: 6),
+        ],
       ),
     );
   }
