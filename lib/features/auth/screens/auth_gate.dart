@@ -5,7 +5,6 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../data/auth_controller.dart';
 import '../models/peran_pengguna.dart';
-import 'kelola_pengguna_screen.dart';
 import 'login_screen.dart';
 
 // TODO: AuthGate dan BerandaSementara ini bersifat sementara untuk Fase 1 dan akan diganti oleh router (go_router) serta layar Beranda utama dari paket lain.
@@ -134,21 +133,6 @@ class BerandaSementara extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 32),
-                  if (authController.isAdmin) ...[
-                    // TODO: Tombol ini bersifat sementara dan akan diganti kartu di layar Profil dan router dari paket lain.
-                    OutlinedButton.icon(
-                      onPressed: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (context) => const KelolaPenggunaScreen(),
-                          ),
-                        );
-                      },
-                      icon: const Icon(Icons.manage_accounts_outlined),
-                      label: const Text('Kelola Pengguna'),
-                    ),
-                    const SizedBox(height: 12),
-                  ],
                   OutlinedButton.icon(
                     onPressed: authController.isLoading
                         ? null
