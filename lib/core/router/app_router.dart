@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 import '../../features/auth/data/auth_controller.dart';
+import '../../features/auth/screens/ganti_password_screen.dart';
 import '../../features/auth/screens/kelola_pengguna_screen.dart';
 import '../../features/auth/screens/login_screen.dart';
 import '../../features/auth/screens/register_screen.dart';
@@ -70,11 +71,9 @@ GoRouter buatRouter(AuthController auth) {
         builder: (context, state) => const KelolaPenggunaScreen(),
       ),
       // Layar 27: semua peran, dibuka dari baris "Ganti Password" di Profil.
-      // TODO(Paket 1): ganti dengan layar Ganti Password begitu tersedia.
       GoRoute(
         path: Rute.gantiPassword,
-        builder: (context, state) => const LayarSementara(
-            judul: 'Ganti Password', pemilik: 'Paket 1 (Autentikasi)'),
+        builder: (context, state) => const GantiPasswordScreen(),
       ),
 
       // Empat tab utama. Urutan cabang sama dengan urutan tab di AppBottomNav.

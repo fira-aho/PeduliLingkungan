@@ -33,7 +33,15 @@ String terjemahkanAuthException(AuthException exception) {
     return 'Kata sandi terlalu pendek. Minimal 6 karakter.';
   }
 
-  // 4. Pesan umum untuk kesalahan lain
+  // 4. Password baru sama dengan password lama
+  if (code == 'same_password' ||
+      message.contains('same_password') ||
+      message.contains('same password') ||
+      message.contains('different from the old password')) {
+    return 'Password baru tidak boleh sama dengan password saat ini.';
+  }
+
+  // 5. Pesan umum untuk kesalahan lain
   return 'Terjadi kesalahan autentikasi: ${exception.message}';
 }
 
