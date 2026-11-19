@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import '../../../core/router/aturan_akses.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/app_theme.dart';
@@ -9,8 +11,9 @@ import '../../auth/models/profil.dart';
 import '../../auth/widgets/auth_text_field.dart';
 import '../data/profil_repository.dart';
 
-/// Layar 7: Profil (frame 7 untuk Anggota, F13 untuk Pengurus).
-/// Menampilkan identitas dan peran, mengubah nama lengkap, dan tombol Keluar.
+/// Layar 7: Profil (frame 7 untuk Anggota, F13 untuk Pengurus, F16 untuk Admin).
+/// Menampilkan identitas dan peran, tautan Ganti Password (semua peran), kartu Kelola Pengguna
+/// (khusus Admin), mengubah nama lengkap, dan tombol Keluar.
 class ProfilScreen extends StatefulWidget {
   const ProfilScreen({super.key});
 
@@ -102,6 +105,12 @@ class _ProfilScreenState extends State<ProfilScreen> {
             profil: profil,
             email: _emailController.text,
           ),
+          if (profil.peran == PeranPengguna.admin) ...[
+            const SizedBox(height: 20),
+            _KartuKelolaPengguna(onTap: () => context.push(Rute.kelolaPengguna)),
+          ],
+          const SizedBox(height: 20),
+          _BarisGantiPassword(onTap: () => context.push(Rute.gantiPassword)),
           const SizedBox(height: 20),
           Row(
             children: [
@@ -176,6 +185,98 @@ class _ProfilScreenState extends State<ProfilScreen> {
   }
 }
 
+/// Kartu "Kelola Pengguna" khusus Admin (F16), membuka layar 26.
+class _KartuKelolaPengguna extends StatelessWidget {
+  final VoidCallback onTap;
+
+  const _KartuKelolaPengguna({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.cardTint,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        side: BorderSide(color: AppColors.border.withValues(alpha: 0.4)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 72),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: AppColors.border.withValues(alpha: 0.25),
+                    borderRadius: BorderRadius.circular(AppRadius.button),
+                  ),
+                  child: const Icon(Icons.manage_accounts_outlined, size: 24, color: AppColors.forest),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Kelola Pengguna',
+                        style: AppTextStyles.titleMedium.copyWith(color: AppColors.ink),
+                      ),
+                      const SizedBox(height: 2),
+                      Text('Ubah peran anggota dan pengurus.', style: AppTextStyles.bodySmall),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.chevron_right, size: 22, color: AppColors.border),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Baris "Ganti Password" untuk semua peran, membuka layar 27.
+class _BarisGantiPassword extends StatelessWidget {
+  final VoidCallback onTap;
+
+  const _BarisGantiPassword({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.cardTint,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.button),
+        side: BorderSide(color: AppColors.border.withValues(alpha: 0.3)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          height: 52,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                const Icon(Icons.lock_outline, size: 20, color: AppColors.ink),
+                const SizedBox(width: 12),
+                Expanded(child: Text('Ganti Password', style: AppTextStyles.labelLarge)),
+                const Icon(Icons.chevron_right, size: 20, color: AppColors.border),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Kartu identitas: inisial nama, nama lengkap, email, dan tag peran.
 class _KartuIdentitas extends StatelessWidget {
   final Profil profil;
@@ -193,7 +294,11 @@ class _KartuIdentitas extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final peranTeks = profil.peran == PeranPengguna.pengurus ? 'PENGURUS' : 'ANGGOTA';
+    final peranTeks = switch (profil.peran) {
+      PeranPengguna.anggota => 'ANGGOTA',
+      PeranPengguna.pengurus => 'PENGURUS',
+      PeranPengguna.admin => 'ADMIN',
+    };
 
     return Container(
       padding: const EdgeInsets.all(20),

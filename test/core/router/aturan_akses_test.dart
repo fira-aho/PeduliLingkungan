@@ -73,48 +73,60 @@ void main() {
         Rute.ajukanUsulan,
         Rute.notifikasi,
         Rute.profil,
+        Rute.gantiPassword,
       ]) {
         expect(arah(lokasi, peran: peran), isNull, reason: lokasi);
       }
     });
 
-    test('tidak boleh membuka layar Pengurus (FR-19)', () {
+    test('tidak boleh membuka layar Pengurus dan Admin (FR-19)', () {
       for (final lokasi in [
         Rute.usulanMasuk,
         '${Rute.usulanMasuk}/abc',
         '${Rute.usulanMasuk}/abc/setujui',
         Rute.buatEvent,
         '${Rute.detailEvent('abc')}/ubah',
+        Rute.kelolaPengguna,
       ]) {
         expect(arah(lokasi, peran: peran), Rute.beranda, reason: lokasi);
       }
     });
   });
 
-  group('Pengurus', () {
-    const peran = PeranPengguna.pengurus;
+  // Admin memakai hak Pengurus, jadi aturan Pengurus berlaku juga untuknya.
+  for (final peran in [PeranPengguna.pengurus, PeranPengguna.admin]) {
+    group('${peran.name} (hak Pengurus)', () {
+      test('boleh membuka layar Pengurus dan layar bersama', () {
+        for (final lokasi in [
+          Rute.beranda,
+          Rute.event,
+          Rute.buatEvent,
+          '${Rute.detailEvent('abc')}/ubah',
+          Rute.usulanMasuk,
+          '${Rute.usulanMasuk}/abc',
+          Rute.notifikasi,
+          Rute.profil,
+          Rute.gantiPassword,
+        ]) {
+          expect(arah(lokasi, peran: peran), isNull, reason: lokasi);
+        }
+      });
 
-    test('boleh membuka layar Pengurus dan layar bersama', () {
-      for (final lokasi in [
-        Rute.beranda,
-        Rute.event,
-        Rute.buatEvent,
-        '${Rute.detailEvent('abc')}/ubah',
-        Rute.usulanMasuk,
-        '${Rute.usulanMasuk}/abc',
-        Rute.profil,
-      ]) {
-        expect(arah(lokasi, peran: peran), isNull, reason: lokasi);
-      }
+      test('tab Usulan milik Anggota diarahkan ke Usulan Masuk', () {
+        expect(arah(Rute.usulanSaya, peran: peran), Rute.usulanMasuk);
+      });
+
+      test('layar khusus Anggota diarahkan ke Beranda', () {
+        expect(arah(Rute.ajukanUsulan, peran: peran), Rute.beranda);
+      });
     });
+  }
 
-    test('tab Usulan milik Anggota diarahkan ke Usulan Masuk', () {
-      expect(arah(Rute.usulanSaya, peran: peran), Rute.usulanMasuk);
-    });
-
-    test('layar khusus Anggota diarahkan ke Beranda', () {
-      expect(arah(Rute.ajukanUsulan, peran: peran), Rute.beranda);
-      expect(arah(Rute.notifikasi, peran: peran), Rute.beranda);
+  group('Kelola Pengguna (layar 26)', () {
+    test('hanya Admin yang boleh membuka', () {
+      expect(arah(Rute.kelolaPengguna, peran: PeranPengguna.admin), isNull);
+      expect(arah(Rute.kelolaPengguna, peran: PeranPengguna.pengurus), Rute.beranda);
+      expect(arah(Rute.kelolaPengguna, peran: PeranPengguna.anggota), Rute.beranda);
     });
   });
 }
