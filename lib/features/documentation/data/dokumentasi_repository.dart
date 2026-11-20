@@ -73,7 +73,7 @@ class DokumentasiRepository {
       throw Exception('Pengguna belum masuk.');
     }
 
-    final path = '$eventId/${userId}_${jenis.kode}_${DateTime.now().millisecondsSinceEpoch}.$ekstensi';
+    final path = '$eventId/$userId/${jenis.kode}_${DateTime.now().millisecondsSinceEpoch}.$ekstensi';
 
     // 1. Upload file ke storage bucket 'dokumentasi'
     await _client.storage.from('dokumentasi').uploadBinary(
