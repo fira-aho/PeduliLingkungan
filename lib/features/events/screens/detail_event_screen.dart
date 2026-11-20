@@ -14,6 +14,8 @@ import '../models/event_model.dart';
 import '../models/partisipasi_model.dart';
 import '../data/pengingat_service.dart';
 import 'form_event_screen.dart';
+import 'package:go_router/go_router.dart';
+import '../../../core/router/aturan_akses.dart';
 
 /// Screen 6: Detail Event
 ///
@@ -286,6 +288,12 @@ class _DetailEventScreenState extends State<DetailEventScreen> {
   Widget build(BuildContext context) {
     final auth = context.watch<AuthController>();
     final isPengurus = auth.isPengurus;
+    final bendahara = _panitiaList.cast<PanitiaEventModel?>().firstWhere(
+          (p) => p?.jabatan.toLowerCase() == 'bendahara',
+          orElse: () => null,
+        );
+    final isBendahara = bendahara != null && bendahara.userId == auth.profil?.id;
+    final bolehIsiRealisasi = (isBendahara || isPengurus);
 
     if (_isLoading) {
       return Scaffold(
@@ -635,6 +643,32 @@ class _DetailEventScreenState extends State<DetailEventScreen> {
                               ),
                           ikon: Icons.account_balance_outlined,
                         ),
+                        if (bolehIsiRealisasi && !event.dibatalkan) ...[
+                          const SizedBox(height: 12),
+                          SizedBox(
+                            width: double.infinity,
+                            child: OutlinedButton.icon(
+                              onPressed: () async {
+                                final res = await context.push(Rute.realisasiBiaya(event.id));
+                                if (res == true && mounted) {
+                                  _loadEventDetail();
+                                }
+                              },
+                              icon: const Icon(Icons.receipt_long_outlined, size: 18, color: AppColors.forest),
+                              label: Text(
+                                event.sudahAdaRealisasi ? 'Ubah Realisasi Biaya' : 'Isi Realisasi Biaya',
+                                style: AppTextStyles.labelMedium.copyWith(color: AppColors.forest),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                side: const BorderSide(color: AppColors.forest),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(AppRadius.input),
+                                ),
+                                padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
             ),
@@ -685,6 +719,53 @@ class _DetailEventScreenState extends State<DetailEventScreen> {
                       ),
                     ],
                   ),
+                  if (event.sudahAdaRealisasi) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.bone,
+                        borderRadius: BorderRadius.circular(AppRadius.input),
+                        border: Border.all(color: AppColors.forest.withValues(alpha: 0.3)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'Total Realisasi',
+                                style: AppTextStyles.bodyMedium.copyWith(fontWeight: FontWeight.bold),
+                              ),
+                              Text(
+                                _currencyFormat.format(event.totalRealisasi ?? 0),
+                                style: AppTextStyles.headlineSmall.copyWith(
+                                  color: AppColors.ink,
+                                  fontSize: 16,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Builder(builder: (context) {
+                            final selisih = event.totalBiaya - (event.totalRealisasi ?? 0);
+                            final hemat = selisih >= 0;
+                            return Text(
+                              hemat
+                                  ? 'Hemat ${_currencyFormat.format(selisih)}'
+                                  : 'Lebih ${_currencyFormat.format(-selisih)}',
+                              style: AppTextStyles.bodySmall.copyWith(
+                                color: hemat ? AppColors.forest : AppColors.brick,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            );
+                          }),
+                        ],
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -725,14 +806,14 @@ class _DetailEventScreenState extends State<DetailEventScreen> {
                       TombolUtama(
                         label: 'Unggah Dokumentasi',
                         ikonAwal: Icons.cloud_upload_outlined,
-                        onPressed: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                'Fitur Upload Dokumentasi dikerjakan oleh Paket 5.',
-                              ),
-                            ),
+                        onPressed: () async {
+                          await context.push(
+                            Rute.uploadDokumentasi(event.id),
+                            extra: event.judul,
                           );
+                          if (mounted) {
+                            _loadEventDetail();
+                          }
                         },
                       ),
                   ],

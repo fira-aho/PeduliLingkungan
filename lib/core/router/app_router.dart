@@ -1,3 +1,6 @@
+import '../../features/documentation/screens/upload_dokumentasi_screen.dart';
+import '../../features/events/screens/realisasi_biaya_screen.dart';
+import '../../features/notifications/screens/notifikasi_screen.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
@@ -12,6 +15,7 @@ import '../../features/events/screens/daftar_event_screen.dart';
 import '../../features/events/screens/detail_event_screen.dart';
 import '../../features/events/screens/form_event_screen.dart';
 import '../../features/profile/screens/profil_screen.dart';
+import '../../features/proposals/screens/usulan_saya_screen.dart';
 import 'aturan_akses.dart';
 import 'kerangka_utama.dart';
 import 'layar_sementara.dart';
@@ -62,8 +66,7 @@ GoRouter buatRouter(AuthController auth) {
       ),
       GoRoute(
         path: Rute.notifikasi,
-        builder: (context, state) => const LayarSementara(
-            judul: 'Notifikasi', pemilik: 'Paket 5 (Notifikasi)'),
+        builder: (context, state) => const NotifikasiScreen(),
       ),
       // Layar 26: khusus Admin, dibuka dari kartu "Kelola Pengguna" di Profil Admin (F16).
       GoRoute(
@@ -99,6 +102,21 @@ GoRouter buatRouter(AuthController auth) {
                     builder: (context, state) => DetailEventScreen(
                       eventId: state.pathParameters['id']!,
                     ),
+                    routes: [
+                      GoRoute(
+                        path: 'dokumentasi',
+                        builder: (context, state) => UploadDokumentasiScreen(
+                          eventId: state.pathParameters['id']!,
+                          judulEvent: state.extra as String?,
+                        ),
+                      ),
+                      GoRoute(
+                        path: 'realisasi',
+                        builder: (context, state) => RealisasiBiayaScreen(
+                          eventId: state.pathParameters['id']!,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -108,8 +126,7 @@ GoRouter buatRouter(AuthController auth) {
             routes: [
               GoRoute(
                 path: Rute.usulanSaya,
-                builder: (context, state) => const LayarSementara(
-                    judul: 'Usulan Saya', pemilik: 'Paket 5 (Usulan Saya)'),
+                builder: (context, state) => const UsulanSayaScreen(),
               ),
               GoRoute(
                 path: Rute.usulanMasuk,
@@ -131,3 +148,5 @@ GoRouter buatRouter(AuthController auth) {
     ],
   );
 }
+
+

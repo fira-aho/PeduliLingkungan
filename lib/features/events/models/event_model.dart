@@ -45,6 +45,14 @@ class EventModel {
   final DateTime dibuatPada;
   final DateTime diubahPada;
 
+  // Realisasi biaya (Migrasi 06: simpan_realisasi_biaya)
+  final int? realisasiPeralatan;
+  final int? realisasiKonsumsi;
+  final int? realisasiLainnya;
+  final String? realisasiCatatan;
+  final String? realisasiDiisiOleh;
+  final DateTime? realisasiDiisiPada;
+
   // Metadata hasil relasi atau penghitungan di aplikasi
   final int jumlahPeserta;
   final bool isUserTerdaftar;
@@ -72,6 +80,12 @@ class EventModel {
     this.estimasiSampahKg,
     required this.dibuatPada,
     required this.diubahPada,
+    this.realisasiPeralatan,
+    this.realisasiKonsumsi,
+    this.realisasiLainnya,
+    this.realisasiCatatan,
+    this.realisasiDiisiOleh,
+    this.realisasiDiisiPada,
     this.jumlahPeserta = 0,
     this.isUserTerdaftar = false,
     this.namaPembuat,
@@ -79,6 +93,15 @@ class EventModel {
 
   /// Total dari ketiga komponen rencana biaya (FR-23)
   int get totalBiaya => biayaPeralatan + biayaKonsumsi + biayaLainnya;
+
+  /// Total dari ketiga komponen realisasi biaya jika sudah diisi
+  int? get totalRealisasi =>
+      (realisasiPeralatan != null || realisasiKonsumsi != null || realisasiLainnya != null)
+          ? (realisasiPeralatan ?? 0) + (realisasiKonsumsi ?? 0) + (realisasiLainnya ?? 0)
+          : null;
+
+  /// Penanda apakah realisasi biaya sudah pernah disimpan
+  bool get sudahAdaRealisasi => realisasiDiisiPada != null;
 
   /// Label sumber dana dalam format ramah pengguna
   String get labelSumberDana => SumberDanaEvent.fromString(sumberDana).label;
@@ -300,6 +323,14 @@ class EventModel {
       diubahPada: json['diubah_pada'] != null
           ? DateTime.parse(json['diubah_pada'] as String)
           : DateTime.now(),
+      realisasiPeralatan: (json['realisasi_peralatan'] as num?)?.toInt(),
+      realisasiKonsumsi: (json['realisasi_konsumsi'] as num?)?.toInt(),
+      realisasiLainnya: (json['realisasi_lainnya'] as num?)?.toInt(),
+      realisasiCatatan: json['realisasi_catatan'] as String?,
+      realisasiDiisiOleh: json['realisasi_diisi_oleh'] as String?,
+      realisasiDiisiPada: json['realisasi_diisi_pada'] != null
+          ? DateTime.tryParse(json['realisasi_diisi_pada'] as String)
+          : null,
       jumlahPeserta: pesertaCount,
       isUserTerdaftar: terdaftar,
       namaPembuat: pembuat,
@@ -352,6 +383,12 @@ class EventModel {
     double? estimasiSampahKg,
     DateTime? dibuatPada,
     DateTime? diubahPada,
+    int? realisasiPeralatan,
+    int? realisasiKonsumsi,
+    int? realisasiLainnya,
+    String? realisasiCatatan,
+    String? realisasiDiisiOleh,
+    DateTime? realisasiDiisiPada,
     int? jumlahPeserta,
     bool? isUserTerdaftar,
     String? namaPembuat,
@@ -378,6 +415,12 @@ class EventModel {
       estimasiSampahKg: estimasiSampahKg ?? this.estimasiSampahKg,
       dibuatPada: dibuatPada ?? this.dibuatPada,
       diubahPada: diubahPada ?? this.diubahPada,
+      realisasiPeralatan: realisasiPeralatan ?? this.realisasiPeralatan,
+      realisasiKonsumsi: realisasiKonsumsi ?? this.realisasiKonsumsi,
+      realisasiLainnya: realisasiLainnya ?? this.realisasiLainnya,
+      realisasiCatatan: realisasiCatatan ?? this.realisasiCatatan,
+      realisasiDiisiOleh: realisasiDiisiOleh ?? this.realisasiDiisiOleh,
+      realisasiDiisiPada: realisasiDiisiPada ?? this.realisasiDiisiPada,
       jumlahPeserta: jumlahPeserta ?? this.jumlahPeserta,
       isUserTerdaftar: isUserTerdaftar ?? this.isUserTerdaftar,
       namaPembuat: namaPembuat ?? this.namaPembuat,

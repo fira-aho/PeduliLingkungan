@@ -17,6 +17,8 @@ abstract final class Rute {
   static const gantiPassword = '/ganti-password';
 
   static String detailEvent(String id) => '/event/$id';
+  static String uploadDokumentasi(String id) => '/event/$id/dokumentasi';
+  static String realisasiBiaya(String id) => '/event/$id/realisasi';
 }
 
 /// Rute yang hanya boleh dibuka Pengurus dan Admin (FR-19). Admin memiliki seluruh hak Pengurus.
@@ -88,3 +90,5 @@ String? tentukanRedirect({
 
   return null;
 }
+
+

@@ -241,6 +241,30 @@ class EventRepository {
     }
   }
 
+  /// Menyimpan atau memperbarui realisasi biaya event via RPC `simpan_realisasi_biaya` (Layar 29 / Tugas Bendahara).
+  Future<void> simpanRealisasiBiaya({
+    required String eventId,
+    required int peralatan,
+    required int konsumsi,
+    required int lainnya,
+    String? catatan,
+  }) async {
+    try {
+      await _client.rpc('simpan_realisasi_biaya', params: {
+        'p_event_id': eventId,
+        'p_peralatan': peralatan,
+        'p_konsumsi': konsumsi,
+        'p_lainnya': lainnya,
+        'p_catatan': (catatan == null || catatan.trim().isEmpty) ? null : catatan.trim(),
+      });
+    } on PostgrestException catch (e) {
+      throw EventException(e.message);
+    } catch (e) {
+      if (e is EventException) rethrow;
+      throw EventException('Gagal menyimpan realisasi biaya: $e');
+    }
+  }
+
   /// Mengubah detail event (hanya untuk Pengurus/Admin)
   Future<EventModel> ubahEvent(EventModel event) async {
     try {
