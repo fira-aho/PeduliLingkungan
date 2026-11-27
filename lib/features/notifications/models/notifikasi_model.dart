@@ -5,8 +5,9 @@ import '../../../core/theme/app_colors.dart';
 enum JenisNotifikasi {
   usulanDisetujui('usulan_disetujui', 'Usulan Disetujui', Icons.check_circle_outline, AppColors.forest),
   usulanDitolak('usulan_ditolak', 'Usulan Ditolak', Icons.cancel_outlined, AppColors.brick),
-  usulanBaru('usulan_baru', 'Usulan Masuk', Icons.add_task_outlined, AppColors.forest),
-  panitiaDitunjuk('panitia_ditunjuk', 'Tugas Panitia', Icons.badge_outlined, AppColors.forest),
+  usulanBaru('usulan_masuk', 'Usulan Masuk', Icons.add_task_outlined, AppColors.forest),
+  panitiaDitunjuk('ditunjuk_panitia', 'Tugas Panitia', Icons.badge_outlined, AppColors.forest),
+  panitiaDiganti('panitia_diganti', 'Panitia Diganti', Icons.swap_horiz_outlined, AppColors.terracotta),
   fotoMenunggu('foto_menunggu', 'Foto Menunggu', Icons.photo_library_outlined, AppColors.terracotta),
   fotoDisetujui('foto_disetujui', 'Foto Disetujui', Icons.check_circle_outline, AppColors.forest),
   fotoDitolak('foto_ditolak', 'Foto Ditolak', Icons.highlight_off_outlined, AppColors.brick),

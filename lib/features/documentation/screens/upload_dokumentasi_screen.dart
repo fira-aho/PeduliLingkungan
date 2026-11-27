@@ -113,8 +113,6 @@ class _UploadDokumentasiScreenState extends State<UploadDokumentasiScreen> {
                   onTap: () async {
                     final img = await _picker.pickImage(
                       source: ImageSource.camera,
-                      maxWidth: 1200,
-                      imageQuality: 80,
                     );
                     if (context.mounted) Navigator.pop(context, img);
                   },
@@ -125,8 +123,6 @@ class _UploadDokumentasiScreenState extends State<UploadDokumentasiScreen> {
                   onTap: () async {
                     final img = await _picker.pickImage(
                       source: ImageSource.gallery,
-                      maxWidth: 1200,
-                      imageQuality: 80,
                     );
                     if (context.mounted) Navigator.pop(context, img);
                   },
@@ -140,17 +136,26 @@ class _UploadDokumentasiScreenState extends State<UploadDokumentasiScreen> {
 
     if (file == null) return;
 
-    setState(() => _isUploading[jenis] = true);
-
     try {
       final Uint8List bytes = await file.readAsBytes();
-      final ekstensi = file.name.split('.').last;
+      final ekstensi = DokumentasiRepository.tentukanEkstensi(
+        namaFile: file.name,
+        mimeType: file.mimeType,
+      );
+
+      DokumentasiRepository.validasiFoto(
+        bytes: bytes,
+        ekstensi: ekstensi,
+      );
+
+      if (!mounted) return;
+      setState(() => _isUploading[jenis] = true);
 
       final baru = await _repository.unggahFoto(
         eventId: widget.eventId,
         jenis: jenis,
         bytes: bytes,
-        ekstensi: ekstensi.isNotEmpty ? ekstensi : 'jpg',
+        ekstensi: ekstensi,
       );
 
       if (mounted) {
@@ -168,9 +173,10 @@ class _UploadDokumentasiScreenState extends State<UploadDokumentasiScreen> {
     } catch (e) {
       if (mounted) {
         setState(() => _isUploading[jenis] = false);
+        final pesan = e.toString().replaceFirst('Exception: ', '');
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Gagal mengunggah foto: $e'),
+            content: Text('Gagal mengunggah foto: $pesan'),
             backgroundColor: AppColors.brick,
           ),
         );
@@ -520,7 +526,7 @@ class _UploadDokumentasiScreenState extends State<UploadDokumentasiScreen> {
                       ),
                     ),
                     Text(
-                      'Format JPG atau PNG',
+                      'Format JPG, PNG, atau WEBP (maks. 5 MB)',
                       style: AppTextStyles.bodySmall.copyWith(
                         color: AppColors.muted,
                         fontSize: 11,

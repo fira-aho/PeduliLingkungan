@@ -3,14 +3,13 @@ import 'package:pedulilingkungan/features/notifications/models/notifikasi_model.
 
 void main() {
   group('NotifikasiModel Tests', () {
-    test('fromJson memetakan data dengan benar', () {
+    test('fromJson memetakan data dengan benar sesuai kode Migrasi 06', () {
       final json = {
         'id': 'notif-1',
         'user_id': 'user-1',
         'event_id': 'event-1',
         'usulan_id': null,
-        'foto_id': null,
-        'jenis': 'panitia_ditunjuk',
+        'jenis': 'ditunjuk_panitia',
         'judul': 'Ditunjuk sebagai Bendahara',
         'isi': 'Kamu ditugaskan sebagai bendahara pada event Bersih Pantai',
         'dibaca': false,
@@ -25,9 +24,22 @@ void main() {
       expect(notif.dibaca, isFalse);
     });
 
-    test('JenisNotifikasi label and kode test', () {
+    test('JenisNotifikasi.fromKode mengenali usulan_masuk, ditunjuk_panitia, dan panitia_diganti', () {
+      expect(JenisNotifikasi.fromKode('usulan_masuk'), equals(JenisNotifikasi.usulanBaru));
+      expect(JenisNotifikasi.fromKode('ditunjuk_panitia'), equals(JenisNotifikasi.panitiaDitunjuk));
+      expect(JenisNotifikasi.fromKode('panitia_diganti'), equals(JenisNotifikasi.panitiaDiganti));
+      expect(JenisNotifikasi.fromKode('usulan_disetujui'), equals(JenisNotifikasi.usulanDisetujui));
+      expect(JenisNotifikasi.fromKode('usulan_ditolak'), equals(JenisNotifikasi.usulanDitolak));
+      expect(JenisNotifikasi.fromKode('kode_tidak_dikenal'), equals(JenisNotifikasi.lainnya));
+    });
+
+    test('JenisNotifikasi label dan kode sesuai Migrasi 06', () {
+      expect(JenisNotifikasi.usulanBaru.kode, equals('usulan_masuk'));
       expect(JenisNotifikasi.usulanBaru.label, equals('Usulan Masuk'));
+      expect(JenisNotifikasi.panitiaDitunjuk.kode, equals('ditunjuk_panitia'));
       expect(JenisNotifikasi.panitiaDitunjuk.label, equals('Tugas Panitia'));
+      expect(JenisNotifikasi.panitiaDiganti.kode, equals('panitia_diganti'));
+      expect(JenisNotifikasi.panitiaDiganti.label, equals('Panitia Diganti'));
       expect(JenisNotifikasi.fotoMenunggu.label, equals('Foto Menunggu'));
       expect(JenisNotifikasi.pengumuman.label, equals('Pengumuman'));
       expect(JenisNotifikasi.pengingatH1.label, equals('Pengingat Event'));
