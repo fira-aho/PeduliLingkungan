@@ -7,6 +7,7 @@ import 'core/router/app_router.dart';
 import 'core/supabase/app_config.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/data/auth_controller.dart';
+import 'features/proposals/data/usulan_controller.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -43,8 +44,11 @@ class _PeduliLingkunganAppState extends State<PeduliLingkunganApp> {
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider.value(
-      value: _auth,
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider.value(value: _auth),
+        ChangeNotifierProvider(create: (_) => UsulanController()),
+      ],
       child: MaterialApp.router(
         title: 'Peduli Lingkungan',
         debugShowCheckedModeBanner: false,

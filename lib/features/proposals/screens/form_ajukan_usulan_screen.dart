@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../core/supabase/supabase_client.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/widgets/pilih_di_peta.dart';
 import '../../../core/widgets/rencana_biaya.dart';
 import '../data/usulan_controller.dart';
 import '../models/date_helper.dart';
@@ -21,8 +22,10 @@ class _FormAjukanUsulanScreenState extends State<FormAjukanUsulanScreen> {
   final _formKey = GlobalKey<FormState>();
 
   final _judulController = TextEditingController();
-  final _lokasiController = TextEditingController();
   final _alasanController = TextEditingController();
+
+  LokasiTerpilih _lokasi = const LokasiTerpilih(teks: '');
+  String? _errorLokasi;
 
   DateTime? _tanggalDiusulkan;
   RencanaBiayaData _rencana = const RencanaBiayaData();
@@ -35,7 +38,6 @@ class _FormAjukanUsulanScreenState extends State<FormAjukanUsulanScreen> {
   @override
   void dispose() {
     _judulController.dispose();
-    _lokasiController.dispose();
     _alasanController.dispose();
     super.dispose();
   }
@@ -73,7 +75,14 @@ class _FormAjukanUsulanScreenState extends State<FormAjukanUsulanScreen> {
   }
 
   Future<void> _submit() async {
-    // Validasi proposal PDF wajib
+    // Validasi lokasi & proposal PDF wajib
+    final lokasiKosong = _lokasi.teks.trim().isEmpty;
+    if (lokasiKosong) {
+      setState(() {
+        _errorLokasi = 'Lokasi kegiatan wajib diisi.';
+      });
+    }
+
     if (_proposalBytes == null || _proposalNamaFile == null || !_proposalValid) {
       setState(() {
         _proposalError = 'Proposal berformat PDF wajib diunggah.';
@@ -84,7 +93,7 @@ class _FormAjukanUsulanScreenState extends State<FormAjukanUsulanScreen> {
       });
     }
 
-    if (!(_formKey.currentState?.validate() ?? false)) {
+    if (!(_formKey.currentState?.validate() ?? false) || lokasiKosong) {
       return;
     }
 
@@ -122,7 +131,9 @@ class _FormAjukanUsulanScreenState extends State<FormAjukanUsulanScreen> {
     final controller = context.read<UsulanController>();
     final sukses = await controller.ajukanUsulan(
       judul: _judulController.text.trim(),
-      lokasiTeks: _lokasiController.text.trim(),
+      lokasiTeks: _lokasi.teks.trim(),
+      lat: _lokasi.lat,
+      lng: _lokasi.lng,
       tanggalDiusulkan: _tanggalDiusulkan!,
       alasan: _alasanController.text.trim(),
       proposalBytes: _proposalBytes!,
@@ -293,19 +304,19 @@ class _FormAjukanUsulanScreenState extends State<FormAjukanUsulanScreen> {
               ),
               const SizedBox(height: 16),
 
-              // Lokasi Teks
-              TextFormField(
-                controller: _lokasiController,
-                decoration: const InputDecoration(
-                  labelText: 'Lokasi / Titik Kumpul*',
-                  hintText: 'Contoh: Bantaran Sungai RT 03, Dekat Jembatan Merah',
-                  prefixIcon: Icon(Icons.place, color: AppColors.forest),
-                ),
-                validator: (val) {
-                  if (val == null || val.trim().isEmpty) {
-                    return 'Lokasi kegiatan wajib diisi.';
-                  }
-                  return null;
+              // Lokasi Teks & Koordinat Peta (PilihDiPeta)
+              PilihDiPeta(
+                awal: _lokasi,
+                errorTeks: _errorLokasi,
+                label: 'Lokasi / Titik Kumpul*',
+                hintTeks: 'Contoh: Bantaran Sungai RT 03, Dekat Jembatan Merah',
+                onBerubah: (lokasi) {
+                  setState(() {
+                    _lokasi = lokasi;
+                    if (lokasi.teks.trim().isNotEmpty) {
+                      _errorLokasi = null;
+                    }
+                  });
                 },
               ),
               const SizedBox(height: 16),

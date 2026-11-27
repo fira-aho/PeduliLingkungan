@@ -164,7 +164,7 @@ class UsulanRepository {
   }
 
   /// Menyetujui usulan event oleh Pengurus melalui Formulir Persetujuan (FR-24).
-  /// Memanggil fungsi RPC database `setujui_usulan`.
+  /// Memanggil fungsi RPC database `setujui_usulan` (14 parameter sesuai migrasi 06).
   /// Mengembalikan ID Event yang terbit.
   Future<String?> setujuiUsulan({
     required String usulanId,
@@ -178,6 +178,9 @@ class UsulanRepository {
     required int biayaLainnya,
     required SumberDana sumberDana,
     String? catatan,
+    required String ketuaId,
+    required String sekretarisId,
+    required String bendaharaId,
   }) async {
     // Normalisasi format jam ke HH:mm:ss jika dibutuhkan
     String formatTime(String time) {
@@ -202,6 +205,9 @@ class UsulanRepository {
         'p_biaya_lainnya': biayaLainnya,
         'p_sumber_dana': sumberDana.kode,
         'p_catatan': catatan?.trim().isEmpty ?? true ? null : catatan!.trim(),
+        'p_ketua': ketuaId,
+        'p_sekretaris': sekretarisId,
+        'p_bendahara': bendaharaId,
       },
     );
 

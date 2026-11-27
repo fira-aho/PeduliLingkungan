@@ -8,7 +8,6 @@ import '../data/usulan_controller.dart';
 import '../models/status_usulan.dart';
 import '../widgets/usulan_card.dart';
 import 'detail_usulan_screen.dart';
-import 'form_ajukan_usulan_screen.dart';
 
 /// Screen 9: Daftar Usulan Masuk (Akses: Pengurus — FR-05, Frame 9, F10a kosong).
 class DaftarUsulanMasukScreen extends StatefulWidget {
@@ -85,28 +84,6 @@ class _DaftarUsulanMasukScreenState extends State<DaftarUsulanMasukScreen> {
             ),
           ),
         ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () async {
-          final hasil = await Navigator.push<bool>(
-            context,
-            MaterialPageRoute(builder: (_) => const FormAjukanUsulanScreen()),
-          );
-          if (hasil == true && mounted) {
-            controller.muatDaftarUsulanMasuk(status: _filterDipilih);
-          }
-        },
-        backgroundColor: AppColors.terracotta,
-        foregroundColor: AppColors.bone,
-        elevation: 2,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.button),
-        ),
-        icon: const Icon(Icons.add),
-        label: Text(
-          'Ajukan Usulan',
-          style: AppTextStyles.buttonPrimary,
-        ),
       ),
     );
   }

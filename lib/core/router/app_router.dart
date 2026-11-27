@@ -11,14 +11,17 @@ import '../../features/auth/screens/login_screen.dart';
 import '../../features/auth/screens/register_screen.dart';
 import '../../features/auth/screens/splash_screen.dart';
 import '../../features/events/screens/beranda_screen.dart';
+import '../../features/events/screens/buat_pengumuman_screen.dart';
 import '../../features/events/screens/daftar_event_screen.dart';
 import '../../features/events/screens/detail_event_screen.dart';
 import '../../features/events/screens/form_event_screen.dart';
+import '../../features/events/screens/persetujuan_dokumentasi_screen.dart';
 import '../../features/profile/screens/profil_screen.dart';
+import '../../features/proposals/screens/daftar_usulan_masuk_screen.dart';
+import '../../features/proposals/screens/form_ajukan_usulan_screen.dart';
 import '../../features/proposals/screens/usulan_saya_screen.dart';
 import 'aturan_akses.dart';
 import 'kerangka_utama.dart';
-import 'layar_sementara.dart';
 
 /// Waktu tampil minimal Splash setiap kali aplikasi dibuka.
 const lamaSplashMinimal = Duration(milliseconds: 1500);
@@ -61,8 +64,7 @@ GoRouter buatRouter(AuthController auth) {
       ),
       GoRoute(
         path: Rute.ajukanUsulan,
-        builder: (context, state) => const LayarSementara(
-            judul: 'Ajukan Usulan Event', pemilik: 'Paket 4 (Usulan)'),
+        builder: (context, state) => const FormAjukanUsulanScreen(),
       ),
       GoRoute(
         path: Rute.notifikasi,
@@ -118,16 +120,14 @@ GoRouter buatRouter(AuthController auth) {
                       ),
                       GoRoute(
                         path: 'persetujuan-dokumentasi',
-                        builder: (context, state) => const LayarSementara(
-                          judul: 'Persetujuan Dokumentasi',
-                          pemilik: 'Paket 5 (Dokumentasi)',
+                        builder: (context, state) => PersetujuanDokumentasiScreen(
+                          eventId: state.pathParameters['id']!,
                         ),
                       ),
                       GoRoute(
                         path: 'pengumuman',
-                        builder: (context, state) => const LayarSementara(
-                          judul: 'Buat Pengumuman Event',
-                          pemilik: 'Paket 3 / Sekretaris',
+                        builder: (context, state) => BuatPengumumanScreen(
+                          eventId: state.pathParameters['id']!,
                         ),
                       ),
                     ],
@@ -144,8 +144,7 @@ GoRouter buatRouter(AuthController auth) {
               ),
               GoRoute(
                 path: Rute.usulanMasuk,
-                builder: (context, state) => const LayarSementara(
-                    judul: 'Usulan Masuk', pemilik: 'Paket 4 (Usulan)'),
+                builder: (context, state) => const DaftarUsulanMasukScreen(),
               ),
             ],
           ),
