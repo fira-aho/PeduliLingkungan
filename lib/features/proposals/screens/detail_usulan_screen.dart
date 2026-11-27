@@ -5,7 +5,6 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/rencana_biaya.dart';
 import '../../../core/widgets/status_tag.dart';
 import '../../auth/data/auth_controller.dart';
-import '../../auth/models/peran_pengguna.dart';
 import '../data/usulan_controller.dart';
 import '../models/status_usulan.dart';
 import '../models/usulan_event.dart';
@@ -80,7 +79,7 @@ class _DetailUsulanScreenState extends State<DetailUsulanScreen> {
   Widget build(BuildContext context) {
     final controller = context.watch<UsulanController>();
     final authController = context.watch<AuthController>();
-    final isPengurus = authController.profil?.peran == PeranPengguna.pengurus;
+    final isPengurus = authController.isPengurus;
     final usulan = controller.selectedUsulan;
 
     return Scaffold(
