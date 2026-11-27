@@ -1,5 +1,5 @@
-import 'dart:convert';
 import 'dart:typed_data';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
@@ -8,7 +8,8 @@ import '../../../core/theme/app_text_styles.dart';
 typedef OnProposalSelected = void Function(Uint8List bytes, String fileName, int sizeBytes);
 
 /// Widget pemilih file proposal PDF (Frame 11, S2 Error, S3 File Terpilih).
-/// Memvalidasi format PDF wajib dan batas ukuran maksimal 5 MB (FR-22).
+/// Menggunakan `file_picker` asli dengan filter `.pdf`, `withData: true` (kompatibel Web & Mobile),
+/// dan validasi batas ukuran maksimal 5 MB (FR-22).
 class ProposalFilePickerTile extends StatefulWidget {
   final OnProposalSelected onSelected;
   final VoidCallback? onCleared;
@@ -27,131 +28,86 @@ class _ProposalFilePickerTileState extends State<ProposalFilePickerTile> {
   String? _fileName;
   int? _fileSize;
   String? _errorMessage;
+  bool _isPicking = false;
 
   static const int _maxBytes = 5 * 1024 * 1024; // 5 MB
 
-  void _simulasikanPilihPdf({required String nama, required int ukuranBytes}) {
-    if (!nama.toLowerCase().endsWith('.pdf')) {
-      setState(() {
-        _errorMessage = 'File harus berformat PDF.';
-        _fileName = null;
-        _fileSize = null;
-      });
-      return;
-    }
-
-    if (ukuranBytes > _maxBytes) {
-      setState(() {
-        _errorMessage = 'Ukuran file melebihi batas 5 MB (${(ukuranBytes / (1024 * 1024)).toStringAsFixed(1)} MB).';
-        _fileName = null;
-        _fileSize = null;
-      });
-      return;
-    }
-
-    // Buat dummy PDF header bytes untuk pengujian jika memilih sample
-    final mockPdfBytes = Uint8List.fromList(
-      utf8.encode('%PDF-1.4\n% Peduli Lingkungan Usulan Proposal: $nama\n%%EOF'),
-    );
-
+  Future<void> _pilihFilePdf() async {
+    if (_isPicking) return;
     setState(() {
-      _fileName = nama;
-      _fileSize = ukuranBytes;
-      _errorMessage = null;
+      _isPicking = true;
     });
 
-    widget.onSelected(mockPdfBytes, nama, ukuranBytes);
-  }
+    try {
+      final files = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['pdf'],
+      );
 
-  void _showPilihOpsiDialog() {
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Pilih Dokumen Proposal PDF',
-                style: AppTextStyles.titleMedium.copyWith(color: AppColors.forest),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Maksimal 5 MB dengan format .pdf resmi kegiatan.',
-                style: AppTextStyles.bodySmall.copyWith(color: AppColors.muted),
-              ),
-              const SizedBox(height: 16),
-              ListTile(
-                leading: const CircleAvatar(
-                  backgroundColor: AppColors.introTint,
-                  child: Icon(Icons.picture_as_pdf, color: AppColors.forest),
-                ),
-                title: const Text('Proposal_Bersih_Sungai_RT05.pdf'),
-                subtitle: const Text('Ukuran: 1.2 MB (Valid)'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _simulasikanPilihPdf(
-                    nama: 'Proposal_Bersih_Sungai_RT05.pdf',
-                    ukuranBytes: 1250000,
-                  );
-                },
-              ),
-              ListTile(
-                leading: const CircleAvatar(
-                  backgroundColor: AppColors.introTint,
-                  child: Icon(Icons.picture_as_pdf, color: AppColors.forest),
-                ),
-                title: const Text('Proposal_Aksi_Taman_Kota.pdf'),
-                subtitle: const Text('Ukuran: 850 KB (Valid)'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _simulasikanPilihPdf(
-                    nama: 'Proposal_Aksi_Taman_Kota.pdf',
-                    ukuranBytes: 850000,
-                  );
-                },
-              ),
-              const Divider(),
-              ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: AppColors.brick.withValues(alpha: 0.15),
-                  child: const Icon(Icons.error_outline, color: AppColors.brick),
-                ),
-                title: const Text('Uji Kasus Error: File Bukan PDF'),
-                subtitle: const Text('Contoh: Gambar_Lokasi.jpg (Akan ditolak)'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _simulasikanPilihPdf(
-                    nama: 'Gambar_Lokasi.jpg',
-                    ukuranBytes: 500000,
-                  );
-                },
-              ),
-              ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: AppColors.brick.withValues(alpha: 0.15),
-                  child: const Icon(Icons.error_outline, color: AppColors.brick),
-                ),
-                title: const Text('Uji Kasus Error: Ukuran > 5 MB'),
-                subtitle: const Text('Contoh: Dokumen_Besar.pdf (7.4 MB - Ditolak)'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _simulasikanPilihPdf(
-                    nama: 'Dokumen_Besar.pdf',
-                    ukuranBytes: 7400000,
-                  );
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+      if (!mounted) return;
+      if (files.isEmpty) {
+        return;
+      }
+
+      final file = files.first;
+      final nama = file.name;
+
+      if (!nama.toLowerCase().endsWith('.pdf')) {
+        setState(() {
+          _errorMessage = 'File harus berformat PDF.';
+          _fileName = null;
+          _fileSize = null;
+        });
+        return;
+      }
+
+      final diketahuiUkuran = file.lengthSync() ?? await file.length();
+      if (diketahuiUkuran != null && diketahuiUkuran > _maxBytes) {
+        if (!mounted) return;
+        setState(() {
+          _errorMessage =
+              'Ukuran file melebihi batas 5 MB (${(diketahuiUkuran / (1024 * 1024)).toStringAsFixed(1)} MB).';
+          _fileName = null;
+          _fileSize = null;
+        });
+        return;
+      }
+
+      final bytes = await file.readAsBytes();
+      final ukuranBytes = bytes.lengthInBytes;
+
+      if (!mounted) return;
+      if (ukuranBytes > _maxBytes) {
+        setState(() {
+          _errorMessage =
+              'Ukuran file melebihi batas 5 MB (${(ukuranBytes / (1024 * 1024)).toStringAsFixed(1)} MB).';
+          _fileName = null;
+          _fileSize = null;
+        });
+        return;
+      }
+
+      setState(() {
+        _fileName = nama;
+        _fileSize = ukuranBytes;
+        _errorMessage = null;
+      });
+
+      widget.onSelected(bytes, nama, ukuranBytes);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = 'Gagal memilih file: $e';
+        _fileName = null;
+        _fileSize = null;
+      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isPicking = false;
+        });
+      }
+    }
   }
 
   void _clearSelection() {
@@ -236,11 +192,11 @@ class _ProposalFilePickerTileState extends State<ProposalFilePickerTile> {
                   )
                 else
                   OutlinedButton(
-                    onPressed: _showPilihOpsiDialog,
+                    onPressed: _isPicking ? null : _pilihFilePdf,
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                     ),
-                    child: const Text('Pilih File'),
+                    child: Text(_isPicking ? 'Membuka...' : 'Pilih File'),
                   ),
               ],
             ),

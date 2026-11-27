@@ -178,7 +178,7 @@ class UsulanController extends ChangeNotifier {
     }
   }
 
-  /// Menyetujui usulan event lewat formulir persetujuan (Pengurus).
+  /// Menyetujui usulan event lewat formulir persetujuan (Pengurus/Admin).
   Future<String?> setujuiUsulan({
     required String usulanId,
     required DateTime tanggal,
@@ -191,6 +191,9 @@ class UsulanController extends ChangeNotifier {
     required int biayaLainnya,
     required SumberDana sumberDana,
     String? catatan,
+    required String ketuaId,
+    required String sekretarisId,
+    required String bendaharaId,
   }) async {
     _isLoading = true;
     _errorMessage = null;
@@ -209,6 +212,9 @@ class UsulanController extends ChangeNotifier {
         biayaLainnya: biayaLainnya,
         sumberDana: sumberDana,
         catatan: catatan,
+        ketuaId: ketuaId,
+        sekretarisId: sekretarisId,
+        bendaharaId: bendaharaId,
       );
 
       if (_selectedUsulan != null && _selectedUsulan!.id == usulanId) {
