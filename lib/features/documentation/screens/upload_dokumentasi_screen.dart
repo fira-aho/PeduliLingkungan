@@ -113,8 +113,6 @@ class _UploadDokumentasiScreenState extends State<UploadDokumentasiScreen> {
                   onTap: () async {
                     final img = await _picker.pickImage(
                       source: ImageSource.camera,
-                      maxWidth: 1200,
-                      imageQuality: 80,
                     );
                     if (context.mounted) Navigator.pop(context, img);
                   },
@@ -125,8 +123,6 @@ class _UploadDokumentasiScreenState extends State<UploadDokumentasiScreen> {
                   onTap: () async {
                     final img = await _picker.pickImage(
                       source: ImageSource.gallery,
-                      maxWidth: 1200,
-                      imageQuality: 80,
                     );
                     if (context.mounted) Navigator.pop(context, img);
                   },

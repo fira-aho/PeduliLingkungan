@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:pedulilingkungan/core/router/aturan_akses.dart';
 import 'package:pedulilingkungan/core/theme/app_theme.dart';
 import 'package:pedulilingkungan/features/auth/data/auth_controller.dart';
 import 'package:pedulilingkungan/features/auth/models/profil.dart';
@@ -93,26 +94,74 @@ class FakeUsulanController extends ChangeNotifier implements UsulanController {
 }
 
 void main() {
+  /// Meniru struktur `buatRouter` di app_router.dart:
+  /// `/notifikasi` di luar `StatefulShellRoute.indexedStack`, sedangkan
+  /// `/beranda`, `/event/:id`, `/usulan`, dan `/usulan-masuk` di dalam shell.
   Widget buildTestApp({
     required NotifikasiRepository repo,
     required FakeUsulanController usulanController,
     List<String>? navigatedPaths,
   }) {
     final router = GoRouter(
-      initialLocation: '/notifikasi',
+      initialLocation: Rute.beranda,
       routes: [
         GoRoute(
-          path: '/notifikasi',
+          path: Rute.notifikasi,
           builder: (context, state) => NotifikasiScreen(repository: repo),
         ),
-        GoRoute(
-          path: '/event/:id',
-          builder: (context, state) {
-            navigatedPaths?.add('/event/${state.pathParameters['id']}');
-            return Scaffold(
-              body: Text('Event Detail: ${state.pathParameters['id']}'),
-            );
-          },
+        StatefulShellRoute.indexedStack(
+          builder: (context, state, shell) => Scaffold(body: shell),
+          branches: [
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: Rute.beranda,
+                  builder: (context, state) => Center(
+                    child: ElevatedButton(
+                      onPressed: () => context.push(Rute.notifikasi),
+                      child: const Text('Buka Notifikasi'),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: Rute.event,
+                  builder: (context, state) => const Text('Daftar Event'),
+                  routes: [
+                    GoRoute(
+                      path: ':id',
+                      builder: (context, state) {
+                        final id = state.pathParameters['id']!;
+                        navigatedPaths?.add('/event/$id');
+                        return Scaffold(body: Text('Event Detail: $id'));
+                      },
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: Rute.usulanSaya,
+                  builder: (context, state) {
+                    navigatedPaths?.add(Rute.usulanSaya);
+                    return const Scaffold(body: Text('Usulan Saya'));
+                  },
+                ),
+                GoRoute(
+                  path: Rute.usulanMasuk,
+                  builder: (context, state) {
+                    navigatedPaths?.add(Rute.usulanMasuk);
+                    return const Scaffold(body: Text('Usulan Masuk'));
+                  },
+                ),
+              ],
+            ),
+          ],
         ),
       ],
     );
@@ -127,6 +176,12 @@ void main() {
         routerConfig: router,
       ),
     );
+  }
+
+  Future<void> bukaNotifikasiDariBeranda(WidgetTester tester) async {
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Buka Notifikasi'));
+    await tester.pumpAndSettle();
   }
 
   UsulanEvent buatUsulanDummy(String id, StatusUsulan status) {
@@ -173,7 +228,7 @@ void main() {
         await tester.pumpWidget(
           buildTestApp(repo: repo, usulanController: usulanCtrl),
         );
-        await tester.pumpAndSettle();
+        await bukaNotifikasiDariBeranda(tester);
 
         await tester.tap(find.text('Notifikasi ${testCase.label}'));
         await tester.pumpAndSettle();
@@ -184,7 +239,7 @@ void main() {
       });
     }
 
-    testWidgets('tetap menavigasi ke Detail Event saat notifikasi hanya memiliki eventId',
+    testWidgets('navigasi ke Detail Event lewat StatefulShellRoute tanpa error key ganda',
         (tester) async {
       final visited = <String>[];
       final repo = FakeNotifikasiRepository([
@@ -196,7 +251,7 @@ void main() {
           isi: 'Kamu ditunjuk sebagai Bendahara.',
           usulanId: null,
           eventId: 'event-77',
-          dibaca: true,
+          dibaca: false,
           dibuatPada: DateTime.now(),
         ),
       ]);
@@ -209,13 +264,48 @@ void main() {
           navigatedPaths: visited,
         ),
       );
-      await tester.pumpAndSettle();
+      await bukaNotifikasiDariBeranda(tester);
 
       await tester.tap(find.text('Kamu ditunjuk sebagai panitia'));
       await tester.pumpAndSettle();
 
+      expect(repo.ditandaiDibacaIds, contains('n-panitia'));
       expect(visited, equals(['/event/event-77']));
       expect(find.text('Event Detail: event-77'), findsOneWidget);
+    });
+
+    testWidgets('cadangan navigasi usulan tanpa usulanId tetap aman di StatefulShellRoute',
+        (tester) async {
+      final visited = <String>[];
+      final repo = FakeNotifikasiRepository([
+        NotifikasiModel(
+          id: 'n-masuk-tanpa-id',
+          userId: 'user-1',
+          jenis: JenisNotifikasi.usulanBaru,
+          judul: 'Usulan baru masuk',
+          isi: 'Ada usulan baru.',
+          usulanId: null,
+          eventId: null,
+          dibaca: false,
+          dibuatPada: DateTime.now(),
+        ),
+      ]);
+      final usulanCtrl = FakeUsulanController();
+
+      await tester.pumpWidget(
+        buildTestApp(
+          repo: repo,
+          usulanController: usulanCtrl,
+          navigatedPaths: visited,
+        ),
+      );
+      await bukaNotifikasiDariBeranda(tester);
+
+      await tester.tap(find.text('Usulan baru masuk'));
+      await tester.pumpAndSettle();
+
+      expect(visited, equals([Rute.usulanMasuk]));
+      expect(find.text('Usulan Masuk'), findsOneWidget);
     });
   });
 }

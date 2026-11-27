@@ -74,18 +74,20 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
       return;
     }
 
-    // Jika notifikasi terhubung ke event, arahkan ke Detail Event
+    // Jika notifikasi terhubung ke event, arahkan ke Detail Event.
+    // Gunakan context.go (bukan context.push) karena /notifikasi berada di luar
+    // StatefulShellRoute sedangkan /event/:id ada di dalam shell.
     if (notifikasi.eventId != null && notifikasi.eventId!.isNotEmpty) {
-      await context.push(Rute.detailEvent(notifikasi.eventId!));
+      context.go(Rute.detailEvent(notifikasi.eventId!));
       return;
     }
 
-    // Cadangan bila usulanId belum terisi pada notifikasi bertipe usulan
+    // Cadangan bila usulanId belum terisi pada notifikasi bertipe usulan.
     if (notifikasi.jenis == JenisNotifikasi.usulanBaru) {
-      await context.push(Rute.usulanMasuk);
+      context.go(Rute.usulanMasuk);
     } else if (notifikasi.jenis == JenisNotifikasi.usulanDisetujui ||
         notifikasi.jenis == JenisNotifikasi.usulanDitolak) {
-      await context.push(Rute.usulanSaya);
+      context.go(Rute.usulanSaya);
     }
   }
 
