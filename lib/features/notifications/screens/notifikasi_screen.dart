@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 import '../../../core/router/aturan_akses.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../proposals/data/usulan_controller.dart';
+import '../../proposals/screens/detail_usulan_screen.dart';
 import '../data/notifikasi_repository.dart';
 import '../models/notifikasi_model.dart';
 
@@ -64,10 +67,46 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
 
     if (!mounted) return;
 
+    // Jika notifikasi terhubung ke usulan (usulan_masuk, usulan_disetujui, usulan_ditolak),
+    // arahkan ke Detail Usulan terkait.
+    if (notifikasi.usulanId != null && notifikasi.usulanId!.isNotEmpty) {
+      await _bukaDetailUsulan(notifikasi.usulanId!);
+      return;
+    }
+
     // Jika notifikasi terhubung ke event, arahkan ke Detail Event
     if (notifikasi.eventId != null && notifikasi.eventId!.isNotEmpty) {
-      context.push(Rute.detailEvent(notifikasi.eventId!));
+      await context.push(Rute.detailEvent(notifikasi.eventId!));
+      return;
     }
+
+    // Cadangan bila usulanId belum terisi pada notifikasi bertipe usulan
+    if (notifikasi.jenis == JenisNotifikasi.usulanBaru) {
+      await context.push(Rute.usulanMasuk);
+    } else if (notifikasi.jenis == JenisNotifikasi.usulanDisetujui ||
+        notifikasi.jenis == JenisNotifikasi.usulanDitolak) {
+      await context.push(Rute.usulanSaya);
+    }
+  }
+
+  Future<void> _bukaDetailUsulan(String usulanId) async {
+    UsulanController? existingController;
+    try {
+      existingController = Provider.of<UsulanController>(context, listen: false);
+    } catch (_) {
+      existingController = null;
+    }
+
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => existingController != null
+            ? DetailUsulanScreen(usulanId: usulanId)
+            : ChangeNotifierProvider(
+                create: (_) => UsulanController(),
+                child: DetailUsulanScreen(usulanId: usulanId),
+              ),
+      ),
+    );
   }
 
   @override
