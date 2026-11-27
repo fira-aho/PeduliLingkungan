@@ -5,8 +5,12 @@ import 'package:provider/provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/pemilih_panitia.dart';
+import '../../../core/widgets/pilih_di_peta.dart';
+import '../../../core/widgets/rencana_biaya.dart';
 import '../../../core/widgets/tombol_utama.dart';
 import '../../auth/data/auth_controller.dart';
+import '../../auth/models/peran_pengguna.dart';
 import '../data/event_repository.dart';
 import '../models/event_model.dart';
 
@@ -38,36 +42,30 @@ class _FormEventScreenState extends State<FormEventScreen> {
 
   late final TextEditingController _judulController;
   late final TextEditingController _deskripsiController;
-  late final TextEditingController _lokasiController;
-  late final TextEditingController _latController;
-  late final TextEditingController _lngController;
   late final TextEditingController _kuotaController;
   late final TextEditingController _perlengkapanController;
-  late final TextEditingController _biayaPeralatanController;
-  late final TextEditingController _biayaKonsumsiController;
-  late final TextEditingController _biayaLainnyaController;
+
+  late LokasiTerpilih _lokasi;
+  String? _errorLokasi;
+
+  late RencanaBiayaData _rencanaBiaya;
 
   DateTime? _tanggal;
   TimeOfDay? _jamMulai;
   TimeOfDay? _jamSelesai;
-  SumberDanaEvent _sumberDana = SumberDanaEvent.swadaya;
 
-  // Calon panitia & pilihan panitia
-  List<CalonPanitiaModel> _daftarCalonPanitia = [];
-  bool _isLoadingCalonPanitia = true;
-  String? _errorCalonPanitia;
+  // Pilihan panitia (menggunakan widget bersama tampilkanPemilihPanitia)
+  bool _isLoadingPanitia = false;
+  String? _errorPanitia;
 
   String? _selectedKetuaId;
+  String? _ketuaLabel;
   String? _selectedSekretarisId;
+  String? _sekretarisLabel;
   String? _selectedBendaharaId;
+  String? _bendaharaLabel;
 
   bool _isLoading = false;
-
-  final NumberFormat _currencyFormat = NumberFormat.currency(
-    locale: 'id_ID',
-    symbol: 'Rp ',
-    decimalDigits: 0,
-  );
 
   @override
   void initState() {
@@ -78,29 +76,24 @@ class _FormEventScreenState extends State<FormEventScreen> {
     final ev = widget.eventToEdit;
     _judulController = TextEditingController(text: ev?.judul ?? '');
     _deskripsiController = TextEditingController(text: ev?.deskripsi ?? '');
-    _lokasiController = TextEditingController(text: ev?.lokasiTeks ?? '');
-    _latController =
-        TextEditingController(text: ev?.lat != null ? ev!.lat.toString() : '');
-    _lngController =
-        TextEditingController(text: ev?.lng != null ? ev!.lng.toString() : '');
     _kuotaController = TextEditingController(
         text: ev?.kuota != null ? ev!.kuota.toString() : '');
     _perlengkapanController =
         TextEditingController(text: ev?.perlengkapan ?? '');
-    _biayaPeralatanController = TextEditingController(
-      text: ev != null && ev.biayaPeralatan > 0
-          ? ev.biayaPeralatan.toString()
-          : '0',
+
+    _lokasi = LokasiTerpilih(
+      teks: ev?.lokasiTeks ?? '',
+      lat: ev?.lat,
+      lng: ev?.lng,
     );
-    _biayaKonsumsiController = TextEditingController(
-      text: ev != null && ev.biayaKonsumsi > 0
-          ? ev.biayaKonsumsi.toString()
-          : '0',
-    );
-    _biayaLainnyaController = TextEditingController(
-      text: ev != null && ev.biayaLainnya > 0
-          ? ev.biayaLainnya.toString()
-          : '0',
+
+    _rencanaBiaya = RencanaBiayaData(
+      peralatan: ev?.biayaPeralatan ?? 0,
+      konsumsi: ev?.biayaKonsumsi ?? 0,
+      lainnya: ev?.biayaLainnya ?? 0,
+      sumberDana: ev != null
+          ? (SumberDana.fromKode(ev.sumberDana) ?? SumberDana.swadaya)
+          : SumberDana.swadaya,
     );
 
     if (ev != null) {
@@ -119,76 +112,125 @@ class _FormEventScreenState extends State<FormEventScreen> {
           minute: int.tryParse(sParts[1]) ?? 0,
         );
       }
-      _sumberDana = SumberDanaEvent.fromString(ev.sumberDana);
+      _loadDataPanitiaAwal(ev.id);
     } else {
       _tanggal = DateTime.now().add(const Duration(days: 3));
       _jamMulai = const TimeOfDay(hour: 8, minute: 0);
       _jamSelesai = const TimeOfDay(hour: 11, minute: 0);
     }
-
-    _loadDataPanitia();
   }
 
-  Future<void> _loadDataPanitia() async {
+  Future<void> _loadDataPanitiaAwal(String eventId) async {
+    setState(() {
+      _isLoadingPanitia = true;
+      _errorPanitia = null;
+    });
+
     try {
-      final calon = await _repository.getCalonPanitia();
-
+      final panitiaList = await _repository.getPanitiaEvent(eventId);
       String? ketuaId;
+      String? ketuaLabel;
       String? sekretarisId;
+      String? sekretarisLabel;
       String? bendaharaId;
+      String? bendaharaLabel;
 
-      if (widget.isEditMode && widget.eventToEdit != null) {
-        final panitiaList =
-            await _repository.getPanitiaEvent(widget.eventToEdit!.id);
-        for (final p in panitiaList) {
-          final j = p.jabatan.toLowerCase();
-          if (j == 'ketua') {
-            ketuaId = p.userId;
-          } else if (j == 'sekretaris') {
-            sekretarisId = p.userId;
-          } else if (j == 'bendahara') {
-            bendaharaId = p.userId;
-          }
+      for (final p in panitiaList) {
+        final roleText = p.role.toLowerCase() == 'pengurus' ? 'Pengurus' : 'Anggota';
+        final label = '${p.namaLengkap} ($roleText)';
+        final j = p.jabatan.toLowerCase();
+        if (j == 'ketua') {
+          ketuaId = p.userId;
+          ketuaLabel = label;
+        } else if (j == 'sekretaris') {
+          sekretarisId = p.userId;
+          sekretarisLabel = label;
+        } else if (j == 'bendahara') {
+          bendaharaId = p.userId;
+          bendaharaLabel = label;
         }
       }
 
       if (!mounted) return;
       setState(() {
-        _daftarCalonPanitia = calon;
         _selectedKetuaId = ketuaId;
+        _ketuaLabel = ketuaLabel;
         _selectedSekretarisId = sekretarisId;
+        _sekretarisLabel = sekretarisLabel;
         _selectedBendaharaId = bendaharaId;
-        _isLoadingCalonPanitia = false;
+        _bendaharaLabel = bendaharaLabel;
+        _isLoadingPanitia = false;
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _errorCalonPanitia = e.toString();
-        _isLoadingCalonPanitia = false;
+        _errorPanitia = e.toString();
+        _isLoadingPanitia = false;
       });
     }
+  }
+
+  Future<void> _pilihPanitia(JabatanPanitia jabatan) async {
+    String? currentId;
+    switch (jabatan) {
+      case JabatanPanitia.ketua:
+        currentId = _selectedKetuaId;
+        break;
+      case JabatanPanitia.sekretaris:
+        currentId = _selectedSekretarisId;
+        break;
+      case JabatanPanitia.bendahara:
+        currentId = _selectedBendaharaId;
+        break;
+    }
+
+    final jabatanLain = <String, JabatanPanitia>{
+      if (jabatan != JabatanPanitia.ketua && _selectedKetuaId != null)
+        _selectedKetuaId!: JabatanPanitia.ketua,
+      if (jabatan != JabatanPanitia.sekretaris && _selectedSekretarisId != null)
+        _selectedSekretarisId!: JabatanPanitia.sekretaris,
+      if (jabatan != JabatanPanitia.bendahara && _selectedBendaharaId != null)
+        _selectedBendaharaId!: JabatanPanitia.bendahara,
+    };
+
+    final terpilih = await tampilkanPemilihPanitia(
+      context,
+      jabatan: jabatan,
+      terpilihId: currentId,
+      jabatanLain: jabatanLain,
+    );
+
+    if (terpilih == null || !mounted) return;
+
+    final peranLabel =
+        terpilih.peran == PeranPengguna.pengurus ? 'Pengurus' : 'Anggota';
+    final label = '${terpilih.namaLengkap} ($peranLabel)';
+    setState(() {
+      _errorPanitia = null;
+      switch (jabatan) {
+        case JabatanPanitia.ketua:
+          _selectedKetuaId = terpilih.id;
+          _ketuaLabel = label;
+          break;
+        case JabatanPanitia.sekretaris:
+          _selectedSekretarisId = terpilih.id;
+          _sekretarisLabel = label;
+          break;
+        case JabatanPanitia.bendahara:
+          _selectedBendaharaId = terpilih.id;
+          _bendaharaLabel = label;
+          break;
+      }
+    });
   }
 
   @override
   void dispose() {
     _judulController.dispose();
     _deskripsiController.dispose();
-    _lokasiController.dispose();
-    _latController.dispose();
-    _lngController.dispose();
     _kuotaController.dispose();
     _perlengkapanController.dispose();
-    _biayaPeralatanController.dispose();
-    _biayaKonsumsiController.dispose();
-    _biayaLainnyaController.dispose();
     super.dispose();
-  }
-
-  int get _totalBiaya {
-    final peralatan = int.tryParse(_biayaPeralatanController.text.trim()) ?? 0;
-    final konsumsi = int.tryParse(_biayaKonsumsiController.text.trim()) ?? 0;
-    final lainnya = int.tryParse(_biayaLainnyaController.text.trim()) ?? 0;
-    return peralatan + konsumsi + lainnya;
   }
 
   Future<void> _pilihTanggal() async {
@@ -243,7 +285,16 @@ class _FormEventScreenState extends State<FormEventScreen> {
   }
 
   Future<void> _simpanEvent() async {
-    if (!_formKey.currentState!.validate()) {
+    final formValid = _formKey.currentState!.validate();
+    final lokasiKosong = _lokasi.teks.trim().isEmpty;
+
+    if (lokasiKosong) {
+      setState(() {
+        _errorLokasi = 'Lokasi kegiatan wajib diisi';
+      });
+    }
+
+    if (!formValid || lokasiKosong) {
       return;
     }
 
@@ -274,13 +325,14 @@ class _FormEventScreenState extends State<FormEventScreen> {
       return;
     }
 
-    // Validasi panitia
+    // Validasi panitia (3 jabatan wajib & 3 orang berbeda)
     if (_selectedKetuaId == null ||
         _selectedSekretarisId == null ||
         _selectedBendaharaId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Ketiga jabatan panitia (Ketua, Sekretaris, Bendahara) wajib dipilih.'),
+          content: Text(
+              'Ketiga jabatan panitia (Ketua, Sekretaris, Bendahara) wajib dipilih.'),
           backgroundColor: AppColors.brick,
         ),
       );
@@ -292,7 +344,18 @@ class _FormEventScreenState extends State<FormEventScreen> {
         _selectedSekretarisId == _selectedBendaharaId) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Ketua, Sekretaris, dan Bendahara harus diisi oleh 3 orang yang berbeda.'),
+          content: Text(
+              'Ketua, Sekretaris, dan Bendahara harus diisi oleh 3 orang yang berbeda.'),
+          backgroundColor: AppColors.brick,
+        ),
+      );
+      return;
+    }
+
+    if (_rencanaBiaya.sumberDana == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Sumber dana wajib dipilih.'),
           backgroundColor: AppColors.brick,
         ),
       );
@@ -304,7 +367,8 @@ class _FormEventScreenState extends State<FormEventScreen> {
 
     if (userId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Sesi telah berakhir, silakan masuk lagi.')),
+        const SnackBar(
+            content: Text('Sesi telah berakhir, silakan masuk lagi.')),
       );
       return;
     }
@@ -316,42 +380,32 @@ class _FormEventScreenState extends State<FormEventScreen> {
     try {
       final kuotaText = _kuotaController.text.trim();
       final kuota = kuotaText.isNotEmpty ? int.tryParse(kuotaText) : null;
-
-      final latText = _latController.text.trim();
-      final lat = latText.isNotEmpty ? double.tryParse(latText) : null;
-
-      final lngText = _lngController.text.trim();
-      final lng = lngText.isNotEmpty ? double.tryParse(lngText) : null;
-
-      final biayaPeralatan =
-          int.tryParse(_biayaPeralatanController.text.trim()) ?? 0;
-      final biayaKonsumsi =
-          int.tryParse(_biayaKonsumsiController.text.trim()) ?? 0;
-      final biayaLainnya =
-          int.tryParse(_biayaLainnyaController.text.trim()) ?? 0;
+      final perlengkapanText = _perlengkapanController.text.trim();
+      final sumberDanaKode = _rencanaBiaya.sumberDana!.kode;
 
       if (widget.isEditMode) {
         final evLama = widget.eventToEdit!;
         final updatedEvent = evLama.copyWith(
           judul: _judulController.text.trim(),
           deskripsi: _deskripsiController.text.trim(),
-          lokasiTeks: _lokasiController.text.trim(),
-          lat: lat,
-          lng: lng,
+          lokasiTeks: _lokasi.teks.trim(),
+          lat: _lokasi.lat,
+          lng: _lokasi.lng,
+          clearLatLng: _lokasi.lat == null || _lokasi.lng == null,
           tanggal: _tanggal!,
           jamMulai: _formatTime(_jamMulai!),
           jamSelesai: _formatTime(_jamSelesai!),
           kuota: kuota,
-          perlengkapan: _perlengkapanController.text.trim().isNotEmpty
-              ? _perlengkapanController.text.trim()
-              : null,
-          biayaPeralatan: biayaPeralatan,
-          biayaKonsumsi: biayaKonsumsi,
-          biayaLainnya: biayaLainnya,
-          sumberDana: _sumberDana.kode,
+          clearKuota: kuota == null,
+          perlengkapan: perlengkapanText.isNotEmpty ? perlengkapanText : null,
+          clearPerlengkapan: perlengkapanText.isEmpty,
+          biayaPeralatan: _rencanaBiaya.peralatan,
+          biayaKonsumsi: _rencanaBiaya.konsumsi,
+          biayaLainnya: _rencanaBiaya.lainnya,
+          sumberDana: sumberDanaKode,
         );
 
-        // 1. Update data event
+        // 1. Update data event menggunakan toUpdateJson() agar kolom nullable tersimpan null
         await _repository.ubahEvent(updatedEvent);
 
         // 2. Tetapkan panitia baru/terpilih via RPC
@@ -365,7 +419,8 @@ class _FormEventScreenState extends State<FormEventScreen> {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Perubahan event dan susunan panitia berhasil disimpan!'),
+            content:
+                Text('Perubahan event dan susunan panitia berhasil disimpan!'),
             backgroundColor: AppColors.forest,
           ),
         );
@@ -375,20 +430,18 @@ class _FormEventScreenState extends State<FormEventScreen> {
           dibuatOleh: userId,
           judul: _judulController.text.trim(),
           deskripsi: _deskripsiController.text.trim(),
-          lokasiTeks: _lokasiController.text.trim(),
-          lat: lat,
-          lng: lng,
+          lokasiTeks: _lokasi.teks.trim(),
+          lat: _lokasi.lat,
+          lng: _lokasi.lng,
           tanggal: _tanggal!,
           jamMulai: _formatTime(_jamMulai!),
           jamSelesai: _formatTime(_jamSelesai!),
           kuota: kuota,
-          perlengkapan: _perlengkapanController.text.trim().isNotEmpty
-              ? _perlengkapanController.text.trim()
-              : null,
-          biayaPeralatan: biayaPeralatan,
-          biayaKonsumsi: biayaKonsumsi,
-          biayaLainnya: biayaLainnya,
-          sumberDana: _sumberDana.kode,
+          perlengkapan: perlengkapanText.isNotEmpty ? perlengkapanText : null,
+          biayaPeralatan: _rencanaBiaya.peralatan,
+          biayaKonsumsi: _rencanaBiaya.konsumsi,
+          biayaLainnya: _rencanaBiaya.lainnya,
+          sumberDana: sumberDanaKode,
           dibuatPada: DateTime.now(),
           diubahPada: DateTime.now(),
         );
@@ -444,7 +497,6 @@ class _FormEventScreenState extends State<FormEventScreen> {
               _buildSectionHeader('Informasi Utama Kegiatan'),
               const SizedBox(height: 12),
 
-              // Judul Event
               TextFormField(
                 controller: _judulController,
                 decoration: const InputDecoration(
@@ -460,13 +512,13 @@ class _FormEventScreenState extends State<FormEventScreen> {
               ),
               const SizedBox(height: 16),
 
-              // Deskripsi
               TextFormField(
                 controller: _deskripsiController,
                 maxLines: 3,
                 decoration: const InputDecoration(
                   labelText: 'Deskripsi Kegiatan *',
-                  hintText: 'Jelaskan tujuan dan rencana kegiatan bersih-bersih...',
+                  hintText:
+                      'Jelaskan tujuan dan rencana kegiatan bersih-bersih...',
                 ),
                 validator: (val) {
                   if (val == null || val.trim().isEmpty) {
@@ -481,14 +533,15 @@ class _FormEventScreenState extends State<FormEventScreen> {
               _buildSectionHeader('Waktu & Titik Kumpul'),
               const SizedBox(height: 12),
 
-              // Tanggal
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.calendar_today, color: AppColors.forest),
+                leading:
+                    const Icon(Icons.calendar_today, color: AppColors.forest),
                 title: const Text('Tanggal Pelaksanaan *'),
                 subtitle: Text(
                   _tanggal != null
-                      ? DateFormat('EEEE, d MMMM yyyy', 'id_ID').format(_tanggal!)
+                      ? DateFormat('EEEE, d MMMM yyyy', 'id_ID')
+                          .format(_tanggal!)
                       : 'Belum dipilih',
                   style: AppTextStyles.bodyMedium.copyWith(
                     fontWeight: FontWeight.w600,
@@ -501,14 +554,15 @@ class _FormEventScreenState extends State<FormEventScreen> {
               ),
               const Divider(),
 
-              // Jam Mulai & Selesai
               Row(
                 children: [
                   Expanded(
                     child: ListTile(
                       contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.schedule, color: AppColors.muted),
-                      title: const Text('Jam Mulai *', style: TextStyle(fontSize: 13)),
+                      leading:
+                          const Icon(Icons.schedule, color: AppColors.muted),
+                      title: const Text('Jam Mulai *',
+                          style: TextStyle(fontSize: 13)),
                       subtitle: Text(
                         _jamMulai != null ? _formatTime(_jamMulai!) : '--:--',
                         style: const TextStyle(fontWeight: FontWeight.bold),
@@ -520,10 +574,14 @@ class _FormEventScreenState extends State<FormEventScreen> {
                   Expanded(
                     child: ListTile(
                       contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.schedule, color: AppColors.muted),
-                      title: const Text('Jam Selesai *', style: TextStyle(fontSize: 13)),
+                      leading:
+                          const Icon(Icons.schedule, color: AppColors.muted),
+                      title: const Text('Jam Selesai *',
+                          style: TextStyle(fontSize: 13)),
                       subtitle: Text(
-                        _jamSelesai != null ? _formatTime(_jamSelesai!) : '--:--',
+                        _jamSelesai != null
+                            ? _formatTime(_jamSelesai!)
+                            : '--:--',
                         style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
                       onTap: _pilihJamSelesai,
@@ -532,54 +590,26 @@ class _FormEventScreenState extends State<FormEventScreen> {
                 ],
               ),
               const Divider(),
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
 
-              // Lokasi Teks
-              TextFormField(
-                controller: _lokasiController,
-                decoration: const InputDecoration(
-                  labelText: 'Titik Kumpul / Alamat *',
-                  hintText: 'Contoh: Depan Gerbang Utama Taman Kota',
-                  prefixIcon: Icon(Icons.location_on_outlined, color: AppColors.forest),
-                ),
-                validator: (val) {
-                  if (val == null || val.trim().isEmpty) {
-                    return 'Lokasi kegiatan wajib diisi';
-                  }
-                  return null;
+              // Widget bersama PilihDiPeta menggantikan input teks + koordinat manual
+              PilihDiPeta(
+                awal: _lokasi,
+                errorTeks: _errorLokasi,
+                label: 'Titik Kumpul / Alamat *',
+                hintTeks: 'Contoh: Depan Gerbang Utama Taman Kota',
+                onBerubah: (lokasi) {
+                  setState(() {
+                    _lokasi = lokasi;
+                    if (lokasi.teks.trim().isNotEmpty) {
+                      _errorLokasi = null;
+                    }
+                  });
                 },
-              ),
-              const SizedBox(height: 16),
-
-              // Koordinat Lat/Lng (Opsional)
-              Row(
-                children: [
-                  Expanded(
-                    child: TextFormField(
-                      controller: _latController,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      decoration: const InputDecoration(
-                        labelText: 'Latitude (Opsional)',
-                        hintText: '-6.2088',
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: TextFormField(
-                      controller: _lngController,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      decoration: const InputDecoration(
-                        labelText: 'Longitude (Opsional)',
-                        hintText: '106.8456',
-                      ),
-                    ),
-                  ),
-                ],
               ),
               const SizedBox(height: 24),
 
-              // Bagian 3: Susunan Panitia Event (Kontrak Database 06)
+              // Bagian 3: Susunan Panitia Event (Widget bersama Pemilih Panitia)
               _buildSectionHeader('Susunan Panitia Event *'),
               const SizedBox(height: 4),
               Text(
@@ -588,121 +618,42 @@ class _FormEventScreenState extends State<FormEventScreen> {
               ),
               const SizedBox(height: 12),
 
-              if (_isLoadingCalonPanitia)
+              if (_isLoadingPanitia)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 16),
                   child: Center(
                     child: CircularProgressIndicator(color: AppColors.forest),
                   ),
                 )
-              else if (_errorCalonPanitia != null)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Text(
-                    'Gagal memuat calon panitia: $_errorCalonPanitia',
-                    style: AppTextStyles.bodySmall.copyWith(color: AppColors.brick),
-                  ),
-                )
               else ...[
-                // Dropdown Ketua
-                DropdownButtonFormField<String>(
-                  initialValue: _selectedKetuaId,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Ketua Panitia *',
-                    prefixIcon: Icon(Icons.person_pin, color: AppColors.forest),
+                if (_errorPanitia != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      'Gagal memuat susunan panitia: $_errorPanitia',
+                      style: AppTextStyles.bodySmall
+                          .copyWith(color: AppColors.brick),
+                    ),
                   ),
-                  items: _daftarCalonPanitia.map((c) {
-                    return DropdownMenuItem<String>(
-                      value: c.id,
-                      child: Text(
-                        '${c.namaLengkap} (${c.labelRole})',
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    );
-                  }).toList(),
-                  onChanged: (val) {
-                    setState(() {
-                      _selectedKetuaId = val;
-                    });
-                  },
-                  validator: (val) {
-                    if (val == null || val.isEmpty) {
-                      return 'Ketua panitia wajib dipilih';
-                    }
-                    if (val == _selectedSekretarisId || val == _selectedBendaharaId) {
-                      return 'Ketua tidak boleh sama dengan posisi lain';
-                    }
-                    return null;
-                  },
+                _buildPanitiaSelectorTile(
+                  jabatan: JabatanPanitia.ketua,
+                  ikon: Icons.person_pin,
+                  terpilihLabel: _ketuaLabel,
+                  onTap: () => _pilihPanitia(JabatanPanitia.ketua),
                 ),
-                const SizedBox(height: 14),
-
-                // Dropdown Sekretaris
-                DropdownButtonFormField<String>(
-                  initialValue: _selectedSekretarisId,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Sekretaris *',
-                    prefixIcon: Icon(Icons.edit_note_outlined, color: AppColors.forest),
-                  ),
-                  items: _daftarCalonPanitia.map((c) {
-                    return DropdownMenuItem<String>(
-                      value: c.id,
-                      child: Text(
-                        '${c.namaLengkap} (${c.labelRole})',
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    );
-                  }).toList(),
-                  onChanged: (val) {
-                    setState(() {
-                      _selectedSekretarisId = val;
-                    });
-                  },
-                  validator: (val) {
-                    if (val == null || val.isEmpty) {
-                      return 'Sekretaris wajib dipilih';
-                    }
-                    if (val == _selectedKetuaId || val == _selectedBendaharaId) {
-                      return 'Sekretaris tidak boleh sama dengan posisi lain';
-                    }
-                    return null;
-                  },
+                const SizedBox(height: 10),
+                _buildPanitiaSelectorTile(
+                  jabatan: JabatanPanitia.sekretaris,
+                  ikon: Icons.edit_note_outlined,
+                  terpilihLabel: _sekretarisLabel,
+                  onTap: () => _pilihPanitia(JabatanPanitia.sekretaris),
                 ),
-                const SizedBox(height: 14),
-
-                // Dropdown Bendahara
-                DropdownButtonFormField<String>(
-                  initialValue: _selectedBendaharaId,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Bendahara *',
-                    prefixIcon: Icon(Icons.account_balance_outlined, color: AppColors.forest),
-                  ),
-                  items: _daftarCalonPanitia.map((c) {
-                    return DropdownMenuItem<String>(
-                      value: c.id,
-                      child: Text(
-                        '${c.namaLengkap} (${c.labelRole})',
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    );
-                  }).toList(),
-                  onChanged: (val) {
-                    setState(() {
-                      _selectedBendaharaId = val;
-                    });
-                  },
-                  validator: (val) {
-                    if (val == null || val.isEmpty) {
-                      return 'Bendahara wajib dipilih';
-                    }
-                    if (val == _selectedKetuaId || val == _selectedSekretarisId) {
-                      return 'Bendahara tidak boleh sama dengan posisi lain';
-                    }
-                    return null;
-                  },
+                const SizedBox(height: 10),
+                _buildPanitiaSelectorTile(
+                  jabatan: JabatanPanitia.bendahara,
+                  ikon: Icons.account_balance_outlined,
+                  terpilihLabel: _bendaharaLabel,
+                  onTap: () => _pilihPanitia(JabatanPanitia.bendahara),
                 ),
               ],
               const SizedBox(height: 24),
@@ -711,7 +662,6 @@ class _FormEventScreenState extends State<FormEventScreen> {
               _buildSectionHeader('Peserta & Perlengkapan'),
               const SizedBox(height: 12),
 
-              // Kuota
               TextFormField(
                 controller: _kuotaController,
                 keyboardType: TextInputType.number,
@@ -732,133 +682,28 @@ class _FormEventScreenState extends State<FormEventScreen> {
               ),
               const SizedBox(height: 16),
 
-              // Perlengkapan
               TextFormField(
                 controller: _perlengkapanController,
                 maxLines: 2,
                 decoration: const InputDecoration(
                   labelText: 'Perlengkapan yang Perlu Dibawa (Opsional)',
-                  hintText: 'Contoh: Sarung tangan karet, sepatu bot, tumbler pribadi...',
-                  prefixIcon: Icon(Icons.backpack_outlined, color: AppColors.muted),
+                  hintText:
+                      'Contoh: Sarung tangan karet, sepatu bot, tumbler pribadi...',
+                  prefixIcon:
+                      Icon(Icons.backpack_outlined, color: AppColors.muted),
                 ),
               ),
               const SizedBox(height: 24),
 
-              // Bagian 5: Rencana Biaya & Sumber Dana (FR-23)
+              // Bagian 5: Rencana Biaya & Sumber Dana (Widget bersama RencanaBiaya.form)
               _buildSectionHeader('Rencana Biaya & Sumber Dana'),
-              const SizedBox(height: 4),
-              Text(
-                'Estimasi anggaran dalam rupiah. Total dihitung otomatis.',
-                style: AppTextStyles.bodySmall.copyWith(color: AppColors.muted),
-              ),
               const SizedBox(height: 12),
-
-              TextFormField(
-                controller: _biayaPeralatanController,
-                keyboardType: TextInputType.number,
-                onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(
-                  labelText: 'Biaya Peralatan (Rp)',
-                  prefixText: 'Rp ',
-                ),
-                validator: (val) {
-                  if (val != null && val.trim().isNotEmpty) {
-                    final n = int.tryParse(val.trim());
-                    if (n == null || n < 0) {
-                      return 'Biaya tidak boleh negatif';
-                    }
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 12),
-
-              TextFormField(
-                controller: _biayaKonsumsiController,
-                keyboardType: TextInputType.number,
-                onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(
-                  labelText: 'Biaya Konsumsi (Rp)',
-                  prefixText: 'Rp ',
-                ),
-                validator: (val) {
-                  if (val != null && val.trim().isNotEmpty) {
-                    final n = int.tryParse(val.trim());
-                    if (n == null || n < 0) {
-                      return 'Biaya tidak boleh negatif';
-                    }
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 12),
-
-              TextFormField(
-                controller: _biayaLainnyaController,
-                keyboardType: TextInputType.number,
-                onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(
-                  labelText: 'Biaya Lainnya (Rp)',
-                  prefixText: 'Rp ',
-                ),
-                validator: (val) {
-                  if (val != null && val.trim().isNotEmpty) {
-                    final n = int.tryParse(val.trim());
-                    if (n == null || n < 0) {
-                      return 'Biaya tidak boleh negatif';
-                    }
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 12),
-
-              // Card Total Rencana Biaya Otomatis
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                decoration: BoxDecoration(
-                  color: AppColors.cardTint,
-                  borderRadius: BorderRadius.circular(AppRadius.card),
-                  border: Border.all(color: AppColors.forest.withValues(alpha: 0.3)),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Total Rencana Biaya',
-                      style: AppTextStyles.bodyMedium.copyWith(fontWeight: FontWeight.bold),
-                    ),
-                    Text(
-                      _currencyFormat.format(_totalBiaya),
-                      style: AppTextStyles.headlineSmall.copyWith(
-                        color: AppColors.forest,
-                        fontSize: 16,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              // Sumber Dana Dropdown
-              DropdownButtonFormField<SumberDanaEvent>(
-                initialValue: _sumberDana,
-                decoration: const InputDecoration(
-                  labelText: 'Sumber Dana *',
-                  prefixIcon: Icon(Icons.account_balance_wallet_outlined, color: AppColors.muted),
-                ),
-                items: SumberDanaEvent.values.map((s) {
-                  return DropdownMenuItem(
-                    value: s,
-                    child: Text(s.label),
-                  );
-                }).toList(),
-                onChanged: (val) {
-                  if (val != null) {
-                    setState(() {
-                      _sumberDana = val;
-                    });
-                  }
+              RencanaBiaya.form(
+                initialData: _rencanaBiaya,
+                onChanged: (data) {
+                  setState(() {
+                    _rencanaBiaya = data;
+                  });
                 },
               ),
               const SizedBox(height: 36),
@@ -870,13 +715,76 @@ class _FormEventScreenState extends State<FormEventScreen> {
                 )
               else
                 TombolUtama(
-                  label: widget.isEditMode ? 'Simpan Perubahan' : 'Terbitkan Event',
+                  label:
+                      widget.isEditMode ? 'Simpan Perubahan' : 'Terbitkan Event',
                   ikonAwal: widget.isEditMode ? Icons.check : Icons.publish,
                   onPressed: _simpanEvent,
                 ),
               const SizedBox(height: 24),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPanitiaSelectorTile({
+    required JabatanPanitia jabatan,
+    required IconData ikon,
+    required String? terpilihLabel,
+    required VoidCallback onTap,
+  }) {
+    final sudahDipilih = terpilihLabel != null && terpilihLabel.isNotEmpty;
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.input),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: AppColors.bone,
+          borderRadius: BorderRadius.circular(AppRadius.input),
+          border: Border.all(
+            color: sudahDipilih
+                ? AppColors.forest.withValues(alpha: 0.6)
+                : AppColors.border.withValues(alpha: 0.6),
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              ikon,
+              color: sudahDipilih ? AppColors.forest : AppColors.muted,
+              size: 22,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${jabatan.label} *',
+                    style: AppTextStyles.labelStamp.copyWith(
+                      color: AppColors.muted,
+                      fontSize: 11,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    sudahDipilih
+                        ? terpilihLabel
+                        : 'Pilih ${jabatan.label.toLowerCase()}...',
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      color: sudahDipilih ? AppColors.ink : AppColors.muted,
+                      fontWeight:
+                          sudahDipilih ? FontWeight.w600 : FontWeight.normal,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right, color: AppColors.muted),
+          ],
         ),
       ),
     );

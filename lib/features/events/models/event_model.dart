@@ -361,6 +361,30 @@ class EventModel {
     };
   }
 
+  /// Payload untuk update event; menyertakan kolom nullable (`kuota`, `perlengkapan`, `lat`, `lng`)
+  /// meskipun nilainya `null` agar penghapusan nilai di mode Edit tersimpan ke Supabase.
+  Map<String, dynamic> toUpdateJson() {
+    return {
+      'judul': judul,
+      'deskripsi': deskripsi,
+      'lokasi_teks': lokasiTeks,
+      'lat': lat,
+      'lng': lng,
+      'tanggal':
+          "${tanggal.year.toString().padLeft(4, '0')}-${tanggal.month.toString().padLeft(2, '0')}-${tanggal.day.toString().padLeft(2, '0')}",
+      'jam_mulai': jamMulai,
+      'jam_selesai': jamSelesai,
+      'kuota': kuota,
+      'perlengkapan': perlengkapan,
+      'biaya_peralatan': biayaPeralatan,
+      'biaya_konsumsi': biayaKonsumsi,
+      'biaya_lainnya': biayaLainnya,
+      'sumber_dana': sumberDana,
+      'dibatalkan': dibatalkan,
+      if (estimasiSampahKg != null) 'estimasi_sampah_kg': estimasiSampahKg,
+    };
+  }
+
   EventModel copyWith({
     String? id,
     String? dibuatOleh,
@@ -370,11 +394,14 @@ class EventModel {
     String? lokasiTeks,
     double? lat,
     double? lng,
+    bool clearLatLng = false,
     DateTime? tanggal,
     String? jamMulai,
     String? jamSelesai,
     int? kuota,
+    bool clearKuota = false,
     String? perlengkapan,
+    bool clearPerlengkapan = false,
     int? biayaPeralatan,
     int? biayaKonsumsi,
     int? biayaLainnya,
@@ -400,13 +427,14 @@ class EventModel {
       judul: judul ?? this.judul,
       deskripsi: deskripsi ?? this.deskripsi,
       lokasiTeks: lokasiTeks ?? this.lokasiTeks,
-      lat: lat ?? this.lat,
-      lng: lng ?? this.lng,
+      lat: clearLatLng ? null : (lat ?? this.lat),
+      lng: clearLatLng ? null : (lng ?? this.lng),
       tanggal: tanggal ?? this.tanggal,
       jamMulai: jamMulai ?? this.jamMulai,
       jamSelesai: jamSelesai ?? this.jamSelesai,
-      kuota: kuota ?? this.kuota,
-      perlengkapan: perlengkapan ?? this.perlengkapan,
+      kuota: clearKuota ? null : (kuota ?? this.kuota),
+      perlengkapan:
+          clearPerlengkapan ? null : (perlengkapan ?? this.perlengkapan),
       biayaPeralatan: biayaPeralatan ?? this.biayaPeralatan,
       biayaKonsumsi: biayaKonsumsi ?? this.biayaKonsumsi,
       biayaLainnya: biayaLainnya ?? this.biayaLainnya,
@@ -499,6 +527,46 @@ class CalonPanitiaModel {
       id: json['id'] as String? ?? '',
       namaLengkap: json['nama_lengkap'] as String? ?? 'Tanpa Nama',
       role: json['role'] as String? ?? 'anggota',
+    );
+  }
+}
+
+/// Model data pengumuman event dari tabel `public.pengumuman_event`.
+class PengumumanEventModel {
+  final String id;
+  final String eventId;
+  final String? penulisId;
+  final String judul;
+  final String isi;
+  final DateTime dibuatPada;
+  final String? namaPenulis;
+
+  const PengumumanEventModel({
+    required this.id,
+    required this.eventId,
+    this.penulisId,
+    required this.judul,
+    required this.isi,
+    required this.dibuatPada,
+    this.namaPenulis,
+  });
+
+  factory PengumumanEventModel.fromJson(Map<String, dynamic> json) {
+    String? penulis;
+    if (json['profiles'] is Map) {
+      penulis = (json['profiles'] as Map)['nama_lengkap'] as String?;
+    }
+
+    return PengumumanEventModel(
+      id: json['id'] as String? ?? '',
+      eventId: json['event_id'] as String? ?? '',
+      penulisId: json['penulis_id'] as String?,
+      judul: (json['judul'] as String?) ?? '',
+      isi: (json['isi'] as String?) ?? '',
+      dibuatPada: json['dibuat_pada'] != null
+          ? DateTime.parse(json['dibuat_pada'] as String)
+          : DateTime.now(),
+      namaPenulis: penulis,
     );
   }
 }

@@ -19,6 +19,9 @@ abstract final class Rute {
   static String detailEvent(String id) => '/event/$id';
   static String uploadDokumentasi(String id) => '/event/$id/dokumentasi';
   static String realisasiBiaya(String id) => '/event/$id/realisasi';
+  static String persetujuanDokumentasi(String id) =>
+      '/event/$id/persetujuan-dokumentasi';
+  static String buatPengumuman(String id) => '/event/$id/pengumuman';
 }
 
 /// Rute yang hanya boleh dibuka Pengurus dan Admin (FR-19). Admin memiliki seluruh hak Pengurus.
