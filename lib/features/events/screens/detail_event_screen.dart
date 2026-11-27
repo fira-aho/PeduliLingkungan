@@ -41,6 +41,7 @@ class _DetailEventScreenState extends State<DetailEventScreen> {
   EventModel? _event;
   List<PartisipasiModel> _pesertaList = [];
   List<PanitiaEventModel> _panitiaList = [];
+  List<PengumumanEventModel> _pengumumanList = [];
   bool _isLoading = true;
   bool _isActionLoading = false;
   String? _errorMessage;
@@ -75,12 +76,14 @@ class _DetailEventScreenState extends State<DetailEventScreen> {
 
       final peserta = await _repository.getPesertaEvent(widget.eventId);
       final panitia = await _repository.getPanitiaEvent(widget.eventId);
+      final pengumuman = await _repository.getPengumumanEvent(widget.eventId);
 
       if (!mounted) return;
       setState(() {
         _event = event;
         _pesertaList = peserta;
         _panitiaList = panitia;
+        _pengumumanList = pengumuman;
         _isLoading = false;
       });
     } catch (e) {
@@ -287,13 +290,30 @@ class _DetailEventScreenState extends State<DetailEventScreen> {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthController>();
+    final currentUserId = auth.profil?.id;
     final isPengurus = auth.isPengurus;
-    final bendahara = _panitiaList.cast<PanitiaEventModel?>().firstWhere(
-          (p) => p?.jabatan.toLowerCase() == 'bendahara',
-          orElse: () => null,
+    final isKetua = currentUserId != null &&
+        _panitiaList.any(
+          (p) => p.jabatan.toLowerCase() == 'ketua' && p.userId == currentUserId,
         );
-    final isBendahara = bendahara != null && bendahara.userId == auth.profil?.id;
-    final bolehIsiRealisasi = (isBendahara || isPengurus);
+    final isSekretaris = currentUserId != null &&
+        _panitiaList.any(
+          (p) =>
+              p.jabatan.toLowerCase() == 'sekretaris' &&
+              p.userId == currentUserId,
+        );
+    final isBendahara = currentUserId != null &&
+        _panitiaList.any(
+          (p) =>
+              p.jabatan.toLowerCase() == 'bendahara' &&
+              p.userId == currentUserId,
+        );
+    final isPanitia = isKetua || isSekretaris || isBendahara;
+    final bolehTugasKetua = isKetua || isPengurus;
+    final bolehTugasSekretaris = isSekretaris || isPengurus;
+    final bolehTugasBendahara = isBendahara || isPengurus;
+    final adaTugasSaya =
+        bolehTugasKetua || bolehTugasSekretaris || bolehTugasBendahara;
 
     if (_isLoading) {
       return Scaffold(
@@ -643,33 +663,156 @@ class _DetailEventScreenState extends State<DetailEventScreen> {
                               ),
                           ikon: Icons.account_balance_outlined,
                         ),
-                        if (bolehIsiRealisasi && !event.dibatalkan) ...[
-                          const SizedBox(height: 12),
-                          SizedBox(
-                            width: double.infinity,
-                            child: OutlinedButton.icon(
-                              onPressed: () async {
-                                final res = await context.push(Rute.realisasiBiaya(event.id));
-                                if (res == true && mounted) {
-                                  _loadEventDetail();
-                                }
-                              },
-                              icon: const Icon(Icons.receipt_long_outlined, size: 18, color: AppColors.forest),
-                              label: Text(
-                                event.sudahAdaRealisasi ? 'Ubah Realisasi Biaya' : 'Isi Realisasi Biaya',
-                                style: AppTextStyles.labelMedium.copyWith(color: AppColors.forest),
-                              ),
-                              style: OutlinedButton.styleFrom(
-                                side: const BorderSide(color: AppColors.forest),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(AppRadius.input),
-                                ),
-                                padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
-                              ),
+                      ],
+                    ),
+            ),
+            const SizedBox(height: 16),
+
+            // Kartu Tugas Saya (untuk Ketua, Sekretaris, Bendahara, atau Pengurus/Admin)
+            if (adaTugasSaya && !event.dibatalkan) ...[
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: AppColors.cardTint,
+                  borderRadius: BorderRadius.circular(AppRadius.card),
+                  border: Border.all(color: AppColors.forest.withValues(alpha: 0.35)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.assignment_ind_outlined,
+                            color: AppColors.forest, size: 22),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Tugas Saya',
+                          style: AppTextStyles.headlineSmall.copyWith(fontSize: 16),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      isPengurus && !isPanitia
+                          ? 'Akses cadangan Pengurus/Admin untuk tugas panitia event ini.'
+                          : 'Akses cepat sesuai jabatan panitia yang kamu pegang pada event ini.',
+                      style: AppTextStyles.bodySmall.copyWith(color: AppColors.muted),
+                    ),
+                    const SizedBox(height: 12),
+                    if (bolehTugasKetua) ...[
+                      _buildTombolTugas(
+                        label: 'Persetujuan Dokumentasi (Ketua)',
+                        ikon: Icons.fact_check_outlined,
+                        onPressed: () async {
+                          final res = await context.push(
+                            Rute.persetujuanDokumentasi(event.id),
+                          );
+                          if (res == true && mounted) {
+                            _loadEventDetail();
+                          }
+                        },
+                      ),
+                      if (bolehTugasBendahara || bolehTugasSekretaris)
+                        const SizedBox(height: 10),
+                    ],
+                    if (bolehTugasBendahara) ...[
+                      _buildTombolTugas(
+                        label: event.sudahAdaRealisasi
+                            ? 'Ubah Realisasi Biaya (Bendahara)'
+                            : 'Isi Realisasi Biaya (Bendahara)',
+                        ikon: Icons.receipt_long_outlined,
+                        onPressed: () async {
+                          final res = await context.push(
+                            Rute.realisasiBiaya(event.id),
+                          );
+                          if (res == true && mounted) {
+                            _loadEventDetail();
+                          }
+                        },
+                      ),
+                      if (bolehTugasSekretaris) const SizedBox(height: 10),
+                    ],
+                    if (bolehTugasSekretaris)
+                      _buildTombolTugas(
+                        label: 'Buat Pengumuman (Sekretaris)',
+                        ikon: Icons.campaign_outlined,
+                        onPressed: () async {
+                          final res = await context.push(
+                            Rute.buatPengumuman(event.id),
+                          );
+                          if (res == true && mounted) {
+                            _loadEventDetail();
+                          }
+                        },
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
+
+            // Pengumuman Event (dibuat oleh Sekretaris)
+            _buildSectionCard(
+              title: 'Pengumuman Event',
+              child: _pengumumanList.isEmpty
+                  ? Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.campaign_outlined,
+                              size: 20, color: AppColors.muted),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Belum ada pengumuman dari panitia untuk kegiatan ini.',
+                              style: AppTextStyles.bodySmall
+                                  .copyWith(color: AppColors.muted),
                             ),
                           ),
                         ],
-                      ],
+                      ),
+                    )
+                  : ListView.separated(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: _pengumumanList.length,
+                      separatorBuilder: (context, index) => Divider(
+                        height: 16,
+                        color: AppColors.border.withValues(alpha: 0.2),
+                      ),
+                      itemBuilder: (context, idx) {
+                        final p = _pengumumanList[idx];
+                        final tanggalTeks = DateFormat('d MMM yyyy, HH:mm', 'id_ID')
+                            .format(p.dibuatPada.toLocal());
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              p.judul,
+                              style: AppTextStyles.bodyMedium.copyWith(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              p.isi,
+                              style: AppTextStyles.bodySmall.copyWith(
+                                color: AppColors.ink,
+                                height: 1.4,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              '${p.namaPenulis ?? 'Sekretaris'} • $tanggalTeks',
+                              style: AppTextStyles.labelStamp.copyWith(
+                                color: AppColors.muted,
+                                fontSize: 11,
+                              ),
+                            ),
+                          ],
+                        );
+                      },
                     ),
             ),
             const SizedBox(height: 16),
@@ -802,7 +945,7 @@ class _DetailEventScreenState extends State<DetailEventScreen> {
                       style: AppTextStyles.bodySmall,
                     ),
                     const SizedBox(height: 12),
-                    if (event.isUserTerdaftar || isPengurus)
+                    if (event.isUserTerdaftar || isPanitia || isPengurus)
                       TombolUtama(
                         label: 'Unggah Dokumentasi',
                         ikonAwal: Icons.cloud_upload_outlined,
@@ -912,6 +1055,33 @@ class _DetailEventScreenState extends State<DetailEventScreen> {
             _buildBottomActionButton(context, event, isPengurus),
             const SizedBox(height: 24),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTombolTugas({
+    required String label,
+    required IconData ikon,
+    required VoidCallback onPressed,
+  }) {
+    return SizedBox(
+      width: double.infinity,
+      child: OutlinedButton.icon(
+        onPressed: onPressed,
+        icon: Icon(ikon, size: 18, color: AppColors.forest),
+        label: Text(
+          label,
+          style: AppTextStyles.labelMedium.copyWith(color: AppColors.forest),
+        ),
+        style: OutlinedButton.styleFrom(
+          backgroundColor: AppColors.bone,
+          side: const BorderSide(color: AppColors.forest),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.input),
+          ),
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
+          alignment: Alignment.centerLeft,
         ),
       ),
     );

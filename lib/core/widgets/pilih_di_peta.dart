@@ -209,8 +209,12 @@ class _HalamanPilihTitik extends StatefulWidget {
 }
 
 class _HalamanPilihTitikState extends State<_HalamanPilihTitik> {
+  static const double _minZoom = 5.0;
+  static const double _maxZoom = 19.0;
+
   final _peta = MapController();
   late LatLng _pusat = widget.awal ?? _pusatBawaan;
+  late double _zoom = widget.awal != null ? 16.0 : 12.0;
 
   @override
   void dispose() {
@@ -218,8 +222,16 @@ class _HalamanPilihTitikState extends State<_HalamanPilihTitik> {
     super.dispose();
   }
 
+  void _ubahZoom(double delta) {
+    final targetZoom = (_zoom + delta).clamp(_minZoom, _maxZoom);
+    _peta.move(_pusat, targetZoom);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final bisaZoomIn = _zoom < _maxZoom;
+    final bisaZoomOut = _zoom > _minZoom;
+
     return Scaffold(
       appBar: AppBar(title: const Text('Pilih di peta')),
       body: Stack(
@@ -228,8 +240,16 @@ class _HalamanPilihTitikState extends State<_HalamanPilihTitik> {
             mapController: _peta,
             options: MapOptions(
               initialCenter: _pusat,
-              initialZoom: widget.awal != null ? 16 : 12,
-              onPositionChanged: (camera, _) => setState(() => _pusat = camera.center),
+              initialZoom: _zoom,
+              minZoom: _minZoom,
+              maxZoom: _maxZoom,
+              interactionOptions: const InteractionOptions(
+                flags: InteractiveFlag.all,
+              ),
+              onPositionChanged: (camera, _) => setState(() {
+                _pusat = camera.center;
+                _zoom = camera.zoom;
+              }),
               // Mengetuk peta memindahkan titik ke tempat yang diketuk.
               onTap: (_, titik) => _peta.move(titik, _peta.camera.zoom),
             ),
@@ -261,6 +281,44 @@ class _HalamanPilihTitikState extends State<_HalamanPilihTitik> {
               child: Text(
                 'Geser peta sampai penanda tepat di lokasi kegiatan, atau ketuk lokasinya.',
                 style: AppTextStyles.bodySmall.copyWith(color: AppColors.ink),
+              ),
+            ),
+          ),
+          // Tombol kontrol zoom (+) dan (-) di sudut kanan bawah peta.
+          Positioned(
+            right: 16,
+            bottom: 16,
+            child: Container(
+              decoration: BoxDecoration(
+                color: AppColors.bone.withValues(alpha: 0.95),
+                borderRadius: BorderRadius.circular(AppRadius.button),
+                border: Border.all(color: AppColors.border.withValues(alpha: 0.5)),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    onPressed: bisaZoomIn ? () => _ubahZoom(1.0) : null,
+                    tooltip: 'Perbesar',
+                    icon: Icon(
+                      Icons.add,
+                      color: bisaZoomIn ? AppColors.ink : AppColors.muted,
+                    ),
+                  ),
+                  Container(
+                    width: 32,
+                    height: 1,
+                    color: AppColors.border.withValues(alpha: 0.3),
+                  ),
+                  IconButton(
+                    onPressed: bisaZoomOut ? () => _ubahZoom(-1.0) : null,
+                    tooltip: 'Perkecil',
+                    icon: Icon(
+                      Icons.remove,
+                      color: bisaZoomOut ? AppColors.ink : AppColors.muted,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

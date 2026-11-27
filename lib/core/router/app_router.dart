@@ -116,6 +116,20 @@ GoRouter buatRouter(AuthController auth) {
                           eventId: state.pathParameters['id']!,
                         ),
                       ),
+                      GoRoute(
+                        path: 'persetujuan-dokumentasi',
+                        builder: (context, state) => const LayarSementara(
+                          judul: 'Persetujuan Dokumentasi',
+                          pemilik: 'Paket 5 (Dokumentasi)',
+                        ),
+                      ),
+                      GoRoute(
+                        path: 'pengumuman',
+                        builder: (context, state) => const LayarSementara(
+                          judul: 'Buat Pengumuman Event',
+                          pemilik: 'Paket 3 / Sekretaris',
+                        ),
+                      ),
                     ],
                   ),
                 ],

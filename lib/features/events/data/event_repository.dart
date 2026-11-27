@@ -265,12 +265,41 @@ class EventRepository {
     }
   }
 
+  /// Mengambil daftar pengumuman event dari tabel `pengumuman_event`
+  /// (join `profiles:penulis_id(nama_lengkap)`) diurutkan `dibuat_pada` descending.
+  Future<List<PengumumanEventModel>> getPengumumanEvent(String eventId) async {
+    try {
+      final response = await _client
+          .from('pengumuman_event')
+          .select('''
+            id,
+            event_id,
+            penulis_id,
+            judul,
+            isi,
+            dibuat_pada,
+            profiles:penulis_id(nama_lengkap)
+          ''')
+          .eq('event_id', eventId)
+          .order('dibuat_pada', ascending: false);
+
+      final rawList = response as List;
+      return rawList
+          .map((item) =>
+              PengumumanEventModel.fromJson(item as Map<String, dynamic>))
+          .toList();
+    } on PostgrestException catch (e) {
+      throw EventException(e.message);
+    } catch (e) {
+      if (e is EventException) rethrow;
+      throw EventException('Gagal memuat pengumuman event: $e');
+    }
+  }
+
   /// Mengubah detail event (hanya untuk Pengurus/Admin)
   Future<EventModel> ubahEvent(EventModel event) async {
     try {
-      final dataToUpdate = event.toInsertJson();
-      // Jangan timpa dibuat_oleh atau dibuat_pada
-      dataToUpdate.remove('dibuat_oleh');
+      final dataToUpdate = event.toUpdateJson();
 
       final response = await _client
           .from('event')
