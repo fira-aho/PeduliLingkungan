@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/input_alamat_otomatis.dart';
 import '../../../core/widgets/pemilih_panitia.dart';
 import '../../../core/widgets/pilih_di_peta.dart';
 import '../../../core/widgets/rencana_biaya.dart';
@@ -42,6 +43,7 @@ class _FormEventScreenState extends State<FormEventScreen> {
 
   late final TextEditingController _judulController;
   late final TextEditingController _deskripsiController;
+  late final TextEditingController _lokasiController;
   late final TextEditingController _kuotaController;
   late final TextEditingController _perlengkapanController;
 
@@ -76,6 +78,7 @@ class _FormEventScreenState extends State<FormEventScreen> {
     final ev = widget.eventToEdit;
     _judulController = TextEditingController(text: ev?.judul ?? '');
     _deskripsiController = TextEditingController(text: ev?.deskripsi ?? '');
+    _lokasiController = TextEditingController(text: ev?.lokasiTeks ?? '');
     _kuotaController = TextEditingController(
         text: ev?.kuota != null ? ev!.kuota.toString() : '');
     _perlengkapanController =
@@ -228,6 +231,7 @@ class _FormEventScreenState extends State<FormEventScreen> {
   void dispose() {
     _judulController.dispose();
     _deskripsiController.dispose();
+    _lokasiController.dispose();
     _kuotaController.dispose();
     _perlengkapanController.dispose();
     super.dispose();
@@ -592,12 +596,40 @@ class _FormEventScreenState extends State<FormEventScreen> {
               const Divider(),
               const SizedBox(height: 12),
 
-              // Widget bersama PilihDiPeta menggantikan input teks + koordinat manual
+              // Alamat otomatis (autocomplete) & pemilih titik di peta (PilihDiPeta)
+              InputAlamatOtomatis(
+                controller: _lokasiController,
+                label: 'Titik Kumpul / Alamat *',
+                hintTeks: 'Ketik nama jalan/lokasi atau pilih di peta...',
+                errorTeks: _errorLokasi,
+                onChanged: (teks) {
+                  setState(() {
+                    _lokasi = LokasiTerpilih(
+                      teks: teks.trim(),
+                      lat: _lokasi.lat,
+                      lng: _lokasi.lng,
+                    );
+                    if (teks.trim().isNotEmpty) {
+                      _errorLokasi = null;
+                    }
+                  });
+                },
+                onAlamatDipilih: (alamat, lat, lng) {
+                  setState(() {
+                    _lokasi = LokasiTerpilih(
+                      teks: alamat.trim(),
+                      lat: lat,
+                      lng: lng,
+                    );
+                    _errorLokasi = null;
+                  });
+                },
+              ),
+              const SizedBox(height: 12),
               PilihDiPeta(
                 awal: _lokasi,
-                errorTeks: _errorLokasi,
-                label: 'Titik Kumpul / Alamat *',
-                hintTeks: 'Contoh: Depan Gerbang Utama Taman Kota',
+                controller: _lokasiController,
+                tampilkanInputTeks: false,
                 onBerubah: (lokasi) {
                   setState(() {
                     _lokasi = lokasi;

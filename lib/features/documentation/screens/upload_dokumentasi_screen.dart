@@ -1,17 +1,20 @@
 import 'dart:typed_data';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/tombol_utama.dart';
 import '../../auth/data/auth_controller.dart';
 import '../data/dokumentasi_repository.dart';
 import '../models/dokumentasi_model.dart';
 
-/// Layar 13: Upload Dokumentasi Event (Paket 5 - Kevin).
-/// Mengunggah foto before-after, menampilkan status persetujuan foto (PRD v1.0, Migrasi 06),
-/// dan input estimasi sampah bagi Pengurus/Panitia (FR-13, FR-14).
+/// Layar 13: Upload Dokumentasi Event (Paket 5 - Kevin & Revisi Laporan Tertulis).
+/// Mengunggah foto before-after dan laporan tertulis PDF, menampilkan status persetujuan
+/// (PRD v1.0, Migrasi 06 & 07), serta input estimasi sampah bagi Pengurus (FR-13, FR-14).
 class UploadDokumentasiScreen extends StatefulWidget {
   final String eventId;
   final String? judulEvent;
@@ -41,6 +44,7 @@ class _UploadDokumentasiScreenState extends State<UploadDokumentasiScreen> {
   final Map<JenisDokumentasi, bool> _isUploading = {
     JenisDokumentasi.sebelum: false,
     JenisDokumentasi.sesudah: false,
+    JenisDokumentasi.laporan: false,
   };
 
   @override
@@ -70,7 +74,8 @@ class _UploadDokumentasiScreenState extends State<UploadDokumentasiScreen> {
         setState(() {
           _fotoSaya = hasilFoto;
           if (sampah != null && sampah > 0) {
-            _sampahController.text = sampah.toStringAsFixed(sampah.truncateToDouble() == sampah ? 0 : 1);
+            _sampahController.text =
+                sampah.toStringAsFixed(sampah.truncateToDouble() == sampah ? 0 : 1);
           }
           _isLoading = false;
         });
@@ -184,6 +189,90 @@ class _UploadDokumentasiScreenState extends State<UploadDokumentasiScreen> {
     }
   }
 
+  Future<void> _pilihDanUnggahLaporanPdf() async {
+    try {
+      final files = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['pdf'],
+      );
+
+      if (!mounted || files.isEmpty) return;
+      final file = files.first;
+      final ekstensi = DokumentasiRepository.tentukanEkstensi(
+        namaFile: file.name,
+      );
+
+      if (ekstensi != 'pdf') {
+        throw Exception('Format berkas tidak didukung. Gunakan file PDF.');
+      }
+
+      final diketahuiUkuran = file.lengthSync() ?? await file.length();
+      if (diketahuiUkuran != null &&
+          diketahuiUkuran > DokumentasiRepository.maxUkuranBerkasBytes) {
+        final ukuranMb = (diketahuiUkuran / (1024 * 1024)).toStringAsFixed(1);
+        throw Exception(
+          'Ukuran berkas PDF terlalu besar ($ukuranMb MB). Maksimal 5 MB.',
+        );
+      }
+
+      final Uint8List bytes = await file.readAsBytes();
+      DokumentasiRepository.validasiPdf(bytes: bytes, ekstensi: ekstensi);
+
+      if (!mounted) return;
+      setState(() => _isUploading[JenisDokumentasi.laporan] = true);
+
+      final baru = await _repository.unggahFoto(
+        eventId: widget.eventId,
+        jenis: JenisDokumentasi.laporan,
+        bytes: bytes,
+        ekstensi: ekstensi,
+      );
+
+      if (mounted) {
+        setState(() {
+          _fotoSaya[JenisDokumentasi.laporan] = baru;
+          _isUploading[JenisDokumentasi.laporan] = false;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Laporan Tertulis (PDF) berhasil diunggah!'),
+            backgroundColor: AppColors.forest,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isUploading[JenisDokumentasi.laporan] = false);
+        final pesan = e.toString().replaceFirst('Exception: ', '');
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Gagal mengunggah laporan: $pesan'),
+            backgroundColor: AppColors.brick,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _bukaPdf(String signedUrl) async {
+    try {
+      final uri = Uri.parse(signedUrl);
+      if (await canLaunchUrl(uri)) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      } else {
+        throw Exception('Tidak dapat membuka berkas PDF.');
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+          backgroundColor: AppColors.brick,
+        ),
+      );
+    }
+  }
+
   Future<void> _simpanEstimasiSampah() async {
     final text = _sampahController.text.trim();
     final kg = double.tryParse(text);
@@ -286,7 +375,7 @@ class _UploadDokumentasiScreenState extends State<UploadDokumentasiScreen> {
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
                             color: AppColors.introTint,
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(AppRadius.card),
                             border: Border.all(
                               color: AppColors.forest.withValues(alpha: 0.25),
                             ),
@@ -311,7 +400,7 @@ class _UploadDokumentasiScreenState extends State<UploadDokumentasiScreen> {
                       ],
 
                       Text(
-                        'Foto Dokumentasi Aksi Lingkungan',
+                        'Dokumentasi & Laporan Kegiatan',
                         style: AppTextStyles.headlineSmall.copyWith(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
@@ -320,7 +409,7 @@ class _UploadDokumentasiScreenState extends State<UploadDokumentasiScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Unggah bukti foto sebelum dan sesudah kegiatan bersih-bersih untuk memverifikasi dampak nyata aksi lingkungan.',
+                        'Unggah bukti foto sebelum-sesudah serta laporan tertulis kegiatan dalam format PDF.',
                         style: AppTextStyles.bodySmall.copyWith(color: AppColors.muted),
                       ),
                       const SizedBox(height: 16),
@@ -337,9 +426,15 @@ class _UploadDokumentasiScreenState extends State<UploadDokumentasiScreen> {
                         jenis: JenisDokumentasi.sesudah,
                         foto: _fotoSaya[JenisDokumentasi.sesudah],
                       ),
+                      const SizedBox(height: 16),
+
+                      // Card 3: Laporan Tertulis Kegiatan (PDF)
+                      _buildCardLaporanPdf(
+                        laporan: _fotoSaya[JenisDokumentasi.laporan],
+                      ),
                       const SizedBox(height: 24),
 
-                      // Bagian Estimasi Sampah (Khusus Pengurus / Panitia, FR-14)
+                      // Bagian Estimasi Sampah (Khusus Pengurus, FR-14)
                       if (isPengurus) ...[
                         const Divider(color: AppColors.border, thickness: 1),
                         const SizedBox(height: 16),
@@ -363,7 +458,7 @@ class _UploadDokumentasiScreenState extends State<UploadDokumentasiScreen> {
       width: double.infinity,
       decoration: BoxDecoration(
         color: AppColors.cardTint,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.card),
         border: Border.all(color: AppColors.border.withValues(alpha: 0.35)),
       ),
       padding: const EdgeInsets.all(16),
@@ -387,27 +482,10 @@ class _UploadDokumentasiScreenState extends State<UploadDokumentasiScreen> {
 
           // Pratinjau Foto atau Kotak Upload
           if (uploading)
-            Container(
-              height: 160,
-              decoration: BoxDecoration(
-                color: AppColors.fieldWhite,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: AppColors.border),
-              ),
-              child: const Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    CircularProgressIndicator(color: AppColors.forest),
-                    SizedBox(height: 12),
-                    Text('Mengunggah foto...'),
-                  ],
-                ),
-              ),
-            )
+            _buildUploadingBox('Mengunggah foto...')
           else if (foto != null && foto.signedUrl != null) ...[
             ClipRRect(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(AppRadius.button),
               child: Image.network(
                 foto.signedUrl!,
                 height: 180,
@@ -424,47 +502,12 @@ class _UploadDokumentasiScreenState extends State<UploadDokumentasiScreen> {
             ),
             const SizedBox(height: 12),
 
-            // KONDISI DITOLAK: Warning Banner & Tombol Unggah Ulang
-            if (foto.status == StatusFotoDokumentasi.ditolak) ...[
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: AppColors.brick.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: AppColors.brick.withValues(alpha: 0.3)),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Icon(Icons.highlight_off, color: AppColors.brick, size: 16),
-                        const SizedBox(width: 6),
-                        Text(
-                          'Foto Ditolak oleh Ketua Event',
-                          style: AppTextStyles.labelMedium.copyWith(
-                            color: AppColors.brick,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Alasan: ${foto.alasanPenolakan ?? "Foto kurang jelas / tidak sesuai lokasi kegiatan."}',
-                      style: AppTextStyles.bodySmall.copyWith(
-                        color: AppColors.ink,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-                ),
+            if (foto.status == StatusFotoDokumentasi.ditolak)
+              _buildRejectionBanner(
+                judul: 'Foto Ditolak oleh Ketua Event',
+                alasan: foto.alasanPenolakan,
               ),
-              const SizedBox(height: 10),
-            ],
 
-            // KONDISI MENUNGGU: Info
             if (foto.status == StatusFotoDokumentasi.menunggu) ...[
               Text(
                 'Foto sedang dalam antrean peninjauan oleh Ketua Event.',
@@ -477,7 +520,6 @@ class _UploadDokumentasiScreenState extends State<UploadDokumentasiScreen> {
               const SizedBox(height: 10),
             ],
 
-            // Tombol Ganti Foto / Unggah Ulang
             OutlinedButton.icon(
               onPressed: () => _pilihDanUnggahFoto(jenis),
               icon: const Icon(Icons.photo_camera_outlined, size: 16),
@@ -498,20 +540,16 @@ class _UploadDokumentasiScreenState extends State<UploadDokumentasiScreen> {
               ),
             ),
           ] else ...[
-            // Belum ada foto: Tombol Pilih & Upload
             InkWell(
               onTap: () => _pilihDanUnggahFoto(jenis),
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(AppRadius.button),
               child: Container(
                 height: 120,
                 width: double.infinity,
                 decoration: BoxDecoration(
                   color: AppColors.fieldWhite,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: AppColors.border,
-                    style: BorderStyle.solid,
-                  ),
+                  borderRadius: BorderRadius.circular(AppRadius.button),
+                  border: Border.all(color: AppColors.border),
                 ),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -542,7 +580,249 @@ class _UploadDokumentasiScreenState extends State<UploadDokumentasiScreen> {
     );
   }
 
-  /// Badge Status Foto
+  /// Card Ketiga: Laporan Tertulis Kegiatan (PDF)
+  Widget _buildCardLaporanPdf({required DokumentasiModel? laporan}) {
+    final bool uploading = _isUploading[JenisDokumentasi.laporan] ?? false;
+
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: AppColors.cardTint,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: AppColors.border.withValues(alpha: 0.35)),
+      ),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Text(
+                  'Laporan Tertulis Kegiatan (PDF)',
+                  style: AppTextStyles.titleSmall.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.ink,
+                  ),
+                ),
+              ),
+              if (laporan != null) ...[
+                const SizedBox(width: 8),
+                _buildStatusBadge(laporan.status),
+              ],
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          if (uploading)
+            _buildUploadingBox('Mengunggah laporan PDF...')
+          else if (laporan != null) ...[
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.fieldWhite,
+                borderRadius: BorderRadius.circular(AppRadius.button),
+                border: Border.all(color: AppColors.border.withValues(alpha: 0.6)),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: AppColors.introTint,
+                      borderRadius: BorderRadius.circular(AppRadius.button),
+                    ),
+                    child: const Icon(
+                      Icons.picture_as_pdf,
+                      color: AppColors.forest,
+                      size: 24,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Berkas Laporan Tertulis',
+                          style: AppTextStyles.labelMedium.copyWith(
+                            color: AppColors.muted,
+                            fontSize: 12,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          laporan.namaFile,
+                          style: AppTextStyles.bodyMedium.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.ink,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            if (laporan.status == StatusFotoDokumentasi.ditolak)
+              _buildRejectionBanner(
+                judul: 'Laporan Ditolak oleh Ketua Event',
+                alasan: laporan.alasanPenolakan,
+              ),
+
+            if (laporan.status == StatusFotoDokumentasi.menunggu) ...[
+              Text(
+                'Laporan sedang dalam antrean peninjauan oleh Ketua Event.',
+                style: AppTextStyles.bodySmall.copyWith(
+                  color: AppColors.muted,
+                  fontSize: 12,
+                  fontStyle: FontStyle.italic,
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
+
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              children: [
+                if (laporan.signedUrl != null)
+                  OutlinedButton.icon(
+                    onPressed: () => _bukaPdf(laporan.signedUrl!),
+                    icon: const Icon(Icons.open_in_new, size: 16),
+                    label: const Text('Lihat / Unduh PDF'),
+                  ),
+                OutlinedButton.icon(
+                  onPressed: _pilihDanUnggahLaporanPdf,
+                  icon: const Icon(Icons.upload_file_outlined, size: 16),
+                  label: Text(
+                    laporan.status == StatusFotoDokumentasi.ditolak
+                        ? 'Unggah Ulang PDF'
+                        : 'Ganti Berkas PDF',
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: laporan.status == StatusFotoDokumentasi.ditolak
+                        ? AppColors.brick
+                        : AppColors.forest,
+                    side: BorderSide(
+                      color: laporan.status == StatusFotoDokumentasi.ditolak
+                          ? AppColors.brick
+                          : AppColors.forest,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ] else ...[
+            InkWell(
+              onTap: _pilihDanUnggahLaporanPdf,
+              borderRadius: BorderRadius.circular(AppRadius.button),
+              child: Container(
+                height: 120,
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  color: AppColors.fieldWhite,
+                  borderRadius: BorderRadius.circular(AppRadius.button),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.upload_file_outlined, size: 36, color: AppColors.forest),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Ketuk untuk memilih laporan PDF',
+                      style: AppTextStyles.bodySmall.copyWith(
+                        color: AppColors.forest,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      'Format PDF (maks. 5 MB)',
+                      style: AppTextStyles.bodySmall.copyWith(
+                        color: AppColors.muted,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildUploadingBox(String pesan) {
+    return Container(
+      height: 140,
+      decoration: BoxDecoration(
+        color: AppColors.fieldWhite,
+        borderRadius: BorderRadius.circular(AppRadius.button),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const CircularProgressIndicator(color: AppColors.forest),
+            const SizedBox(height: 12),
+            Text(pesan),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRejectionBanner({required String judul, String? alasan}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: AppColors.brick.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(AppRadius.button),
+          border: Border.all(color: AppColors.brick.withValues(alpha: 0.3)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.highlight_off, color: AppColors.brick, size: 16),
+                const SizedBox(width: 6),
+                Text(
+                  judul,
+                  style: AppTextStyles.labelMedium.copyWith(
+                    color: AppColors.brick,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Alasan: ${alasan ?? "Berkas kurang jelas / tidak sesuai ketentuan."}',
+              style: AppTextStyles.bodySmall.copyWith(
+                color: AppColors.ink,
+                fontSize: 12,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Badge Status Dokumentasi
   Widget _buildStatusBadge(StatusFotoDokumentasi status) {
     Color warna;
     Color latar;
@@ -570,7 +850,7 @@ class _UploadDokumentasiScreenState extends State<UploadDokumentasiScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: latar,
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: BorderRadius.circular(AppRadius.statusTag),
         border: Border.all(color: warna.withValues(alpha: 0.35)),
       ),
       child: Row(
@@ -597,7 +877,7 @@ class _UploadDokumentasiScreenState extends State<UploadDokumentasiScreen> {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppColors.cardTint,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.card),
         border: Border.all(color: AppColors.border.withValues(alpha: 0.35)),
       ),
       child: Column(
@@ -631,7 +911,7 @@ class _UploadDokumentasiScreenState extends State<UploadDokumentasiScreen> {
               labelText: 'Estimasi Berat Sampah',
               suffixText: 'kg',
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(AppRadius.input),
                 borderSide: const BorderSide(color: AppColors.border),
               ),
             ),

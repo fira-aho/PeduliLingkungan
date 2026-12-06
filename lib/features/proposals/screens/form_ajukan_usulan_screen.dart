@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../core/supabase/supabase_client.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/widgets/input_alamat_otomatis.dart';
 import '../../../core/widgets/pilih_di_peta.dart';
 import '../../../core/widgets/rencana_biaya.dart';
 import '../data/usulan_controller.dart';
@@ -22,6 +23,7 @@ class _FormAjukanUsulanScreenState extends State<FormAjukanUsulanScreen> {
   final _formKey = GlobalKey<FormState>();
 
   final _judulController = TextEditingController();
+  final _lokasiController = TextEditingController();
   final _alasanController = TextEditingController();
 
   LokasiTerpilih _lokasi = const LokasiTerpilih(teks: '');
@@ -38,6 +40,7 @@ class _FormAjukanUsulanScreenState extends State<FormAjukanUsulanScreen> {
   @override
   void dispose() {
     _judulController.dispose();
+    _lokasiController.dispose();
     _alasanController.dispose();
     super.dispose();
   }
@@ -304,12 +307,40 @@ class _FormAjukanUsulanScreenState extends State<FormAjukanUsulanScreen> {
               ),
               const SizedBox(height: 16),
 
-              // Lokasi Teks & Koordinat Peta (PilihDiPeta)
+              // Lokasi Teks Autocomplete & Koordinat Peta (InputAlamatOtomatis + PilihDiPeta)
+              InputAlamatOtomatis(
+                controller: _lokasiController,
+                label: 'Lokasi / Titik Kumpul*',
+                hintTeks: 'Ketik alamat atau pilih titik di peta...',
+                errorTeks: _errorLokasi,
+                onChanged: (teks) {
+                  setState(() {
+                    _lokasi = LokasiTerpilih(
+                      teks: teks.trim(),
+                      lat: _lokasi.lat,
+                      lng: _lokasi.lng,
+                    );
+                    if (teks.trim().isNotEmpty) {
+                      _errorLokasi = null;
+                    }
+                  });
+                },
+                onAlamatDipilih: (alamat, lat, lng) {
+                  setState(() {
+                    _lokasi = LokasiTerpilih(
+                      teks: alamat.trim(),
+                      lat: lat,
+                      lng: lng,
+                    );
+                    _errorLokasi = null;
+                  });
+                },
+              ),
+              const SizedBox(height: 12),
               PilihDiPeta(
                 awal: _lokasi,
-                errorTeks: _errorLokasi,
-                label: 'Lokasi / Titik Kumpul*',
-                hintTeks: 'Contoh: Bantaran Sungai RT 03, Dekat Jembatan Merah',
+                controller: _lokasiController,
+                tampilkanInputTeks: false,
                 onBerubah: (lokasi) {
                   setState(() {
                     _lokasi = lokasi;
