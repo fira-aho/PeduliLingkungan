@@ -9,6 +9,8 @@ import '../../../core/widgets/date_stamp.dart';
 import '../../../core/widgets/status_tag.dart';
 import '../../../core/widgets/tombol_utama.dart';
 import '../../auth/data/auth_controller.dart';
+import '../../documentation/data/dokumentasi_repository.dart';
+import '../../documentation/models/dokumentasi_model.dart';
 import '../data/event_repository.dart';
 import '../models/event_model.dart';
 import '../models/partisipasi_model.dart';
@@ -24,11 +26,13 @@ import '../../../core/router/aturan_akses.dart';
 class DetailEventScreen extends StatefulWidget {
   final String eventId;
   final EventRepository? repository;
+  final DokumentasiRepository? dokumentasiRepository;
 
   const DetailEventScreen({
     super.key,
     required this.eventId,
     this.repository,
+    this.dokumentasiRepository,
   });
 
   @override
@@ -37,11 +41,13 @@ class DetailEventScreen extends StatefulWidget {
 
 class _DetailEventScreenState extends State<DetailEventScreen> {
   late final EventRepository _repository;
+  late final DokumentasiRepository _dokumentasiRepository;
 
   EventModel? _event;
   List<PartisipasiModel> _pesertaList = [];
   List<PanitiaEventModel> _panitiaList = [];
   List<PengumumanEventModel> _pengumumanList = [];
+  List<DokumentasiModel> _dokumentasiDisetujui = [];
   bool _isLoading = true;
   bool _isActionLoading = false;
   String? _errorMessage;
@@ -56,6 +62,8 @@ class _DetailEventScreenState extends State<DetailEventScreen> {
   void initState() {
     super.initState();
     _repository = widget.repository ?? EventRepository();
+    _dokumentasiRepository =
+        widget.dokumentasiRepository ?? DokumentasiRepository();
     _loadEventDetail();
   }
 
@@ -77,6 +85,13 @@ class _DetailEventScreenState extends State<DetailEventScreen> {
       final peserta = await _repository.getPesertaEvent(widget.eventId);
       final panitia = await _repository.getPanitiaEvent(widget.eventId);
       final pengumuman = await _repository.getPengumumanEvent(widget.eventId);
+      List<DokumentasiModel> dokumentasiDisetujui = [];
+      try {
+        dokumentasiDisetujui = await _dokumentasiRepository
+            .ambilDokumentasiDisetujui(widget.eventId);
+      } catch (_) {
+        dokumentasiDisetujui = [];
+      }
 
       if (!mounted) return;
       setState(() {
@@ -84,6 +99,7 @@ class _DetailEventScreenState extends State<DetailEventScreen> {
         _pesertaList = peserta;
         _panitiaList = panitia;
         _pengumumanList = pengumuman;
+        _dokumentasiDisetujui = dokumentasiDisetujui;
         _isLoading = false;
       });
     } catch (e) {
@@ -275,16 +291,23 @@ class _DetailEventScreenState extends State<DetailEventScreen> {
     }
   }
 
-  Future<void> _bukaDiPeta(double lat, double lng) async {
-    final uri = Uri.parse('https://www.google.com/maps/search/?api=1&query=$lat,$lng');
+  Future<void> _bukaUrlEksternal(String url, String pesanGagal) async {
+    final uri = Uri.parse(url);
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     } else {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Tidak dapat membuka aplikasi peta.')),
+        SnackBar(content: Text(pesanGagal)),
       );
     }
+  }
+
+  Future<void> _bukaDiPeta(double lat, double lng) async {
+    await _bukaUrlEksternal(
+      'https://www.google.com/maps/search/?api=1&query=$lat,$lng',
+      'Tidak dapat membuka aplikasi peta.',
+    );
   }
 
   @override
@@ -940,8 +963,8 @@ class _DetailEventScreenState extends State<DetailEventScreen> {
                     const SizedBox(height: 6),
                     Text(
                       event.status == JenisStatus.berlangsung
-                          ? 'Kegiatan sedang berlangsung! Peserta dan Pengurus dapat mengunggah foto sebelum dan sesudah kegiatan.'
-                          : 'Kegiatan telah selesai! Bagikan bukti dampak before-after aksi bersih-bersih lingkungan ini.',
+                          ? 'Kegiatan sedang berlangsung! Peserta dan Pengurus dapat mengunggah foto sebelum-sesudah serta laporan tertulis PDF.'
+                          : 'Kegiatan telah selesai! Bagikan bukti foto before-after dan laporan tertulis PDF aksi bersih-bersih ini.',
                       style: AppTextStyles.bodySmall,
                     ),
                     const SizedBox(height: 12),
@@ -962,6 +985,12 @@ class _DetailEventScreenState extends State<DetailEventScreen> {
                   ],
                 ),
               ),
+              const SizedBox(height: 16),
+            ],
+
+            // Galeri Foto & Laporan Tertulis yang Disetujui
+            if (_dokumentasiDisetujui.isNotEmpty || event.bisaUploadDokumentasi) ...[
+              _buildDokumentasiDisetujuiSection(),
               const SizedBox(height: 16),
             ],
 
@@ -1057,6 +1086,212 @@ class _DetailEventScreenState extends State<DetailEventScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildDokumentasiDisetujuiSection() {
+    final fotoList =
+        _dokumentasiDisetujui.where((d) => !d.jenis.isPdf).toList();
+    final laporanList =
+        _dokumentasiDisetujui.where((d) => d.jenis.isPdf).toList();
+
+    return _buildSectionCard(
+      title: 'Hasil Dokumentasi & Laporan',
+      child: _dokumentasiDisetujui.isEmpty
+          ? Text(
+              'Belum ada foto atau laporan tertulis yang disetujui untuk kegiatan ini.',
+              style: AppTextStyles.bodySmall.copyWith(color: AppColors.muted),
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (fotoList.isNotEmpty) ...[
+                  Text(
+                    'Galeri Foto Sebelum & Sesudah',
+                    style: AppTextStyles.labelLarge.copyWith(
+                      color: AppColors.forest,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    height: 168,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: fotoList.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 12),
+                      itemBuilder: (context, idx) {
+                        final foto = fotoList[idx];
+                        return Container(
+                          width: 190,
+                          decoration: BoxDecoration(
+                            color: AppColors.cardTint,
+                            borderRadius: BorderRadius.circular(AppRadius.button),
+                            border: Border.all(
+                              color: AppColors.border.withValues(alpha: 0.35),
+                            ),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: foto.signedUrl != null
+                                    ? Image.network(
+                                        foto.signedUrl!,
+                                        width: double.infinity,
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (_, _, _) => const Center(
+                                          child: Icon(
+                                            Icons.broken_image_outlined,
+                                            color: AppColors.muted,
+                                          ),
+                                        ),
+                                      )
+                                    : const Center(
+                                        child: Icon(
+                                          Icons.image_not_supported_outlined,
+                                          color: AppColors.muted,
+                                        ),
+                                      ),
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.all(8),
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.bone,
+                                        borderRadius: BorderRadius.circular(
+                                          AppRadius.statusTag,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        foto.jenis == JenisDokumentasi.sebelum
+                                            ? 'SEBELUM'
+                                            : 'SESUDAH',
+                                        style: AppTextStyles.labelStamp.copyWith(
+                                          color: AppColors.forest,
+                                          fontSize: 10,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: Text(
+                                        foto.namaPengunggah ?? 'Peserta',
+                                        style: AppTextStyles.bodySmall.copyWith(
+                                          fontSize: 11,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  if (laporanList.isNotEmpty) const SizedBox(height: 16),
+                ],
+                if (laporanList.isNotEmpty) ...[
+                  Text(
+                    'Laporan Tertulis Kegiatan (PDF)',
+                    style: AppTextStyles.labelLarge.copyWith(
+                      color: AppColors.forest,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  ListView.separated(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: laporanList.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 10),
+                    itemBuilder: (context, idx) {
+                      final laporan = laporanList[idx];
+                      return Material(
+                        color: AppColors.cardTint,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(AppRadius.button),
+                          side: BorderSide(
+                            color: AppColors.border.withValues(alpha: 0.4),
+                          ),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: laporan.signedUrl != null
+                              ? () => _bukaUrlEksternal(
+                                    laporan.signedUrl!,
+                                    'Tidak dapat membuka berkas laporan PDF.',
+                                  )
+                              : null,
+                          child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 40,
+                                  height: 40,
+                                  decoration: BoxDecoration(
+                                    color: AppColors.introTint,
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadius.button,
+                                    ),
+                                  ),
+                                  child: const Icon(
+                                    Icons.picture_as_pdf,
+                                    color: AppColors.forest,
+                                    size: 22,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Laporan Tertulis (PDF)',
+                                        style: AppTextStyles.bodyMedium.copyWith(
+                                          fontWeight: FontWeight.bold,
+                                          color: AppColors.ink,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        'Oleh ${laporan.namaPengunggah ?? 'Panitia/Peserta'} • ${laporan.namaFile}',
+                                        style: AppTextStyles.bodySmall.copyWith(
+                                          color: AppColors.muted,
+                                          fontSize: 12,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                const Icon(
+                                  Icons.open_in_new,
+                                  size: 18,
+                                  color: AppColors.forest,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ],
+            ),
     );
   }
 

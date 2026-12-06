@@ -1,20 +1,26 @@
-/// Jenis foto dokumentasi kegiatan (sebelum atau sesudah aksi).
+/// Jenis berkas dokumentasi kegiatan (foto sebelum, foto sesudah, atau laporan tertulis PDF).
 enum JenisDokumentasi {
   sebelum('sebelum', 'Foto Sebelum (Before)'),
-  sesudah('sesudah', 'Foto Sesudah (After)');
+  sesudah('sesudah', 'Foto Sesudah (After)'),
+  laporan('laporan', 'Laporan Tertulis');
 
   final String kode;
   final String label;
 
   const JenisDokumentasi(this.kode, this.label);
 
+  /// Apakah jenis dokumentasi ini berupa berkas PDF.
+  bool get isPdf => this == JenisDokumentasi.laporan;
+
   static JenisDokumentasi fromKode(String? kode) {
-    if (kode == 'sesudah') return JenisDokumentasi.sesudah;
+    for (final j in JenisDokumentasi.values) {
+      if (j.kode == kode) return j;
+    }
     return JenisDokumentasi.sebelum;
   }
 }
 
-/// Status verifikasi foto dokumentasi (PRD v1.0, Migrasi 06).
+/// Status verifikasi dokumentasi (PRD v1.0, Migrasi 06).
 enum StatusFotoDokumentasi {
   menunggu('menunggu', 'Menunggu Persetujuan'),
   disetujui('disetujui', 'Disetujui'),
@@ -33,7 +39,7 @@ enum StatusFotoDokumentasi {
   }
 }
 
-/// Model data foto dokumentasi dari tabel `public.dokumentasi`.
+/// Model data dokumentasi dari tabel `public.dokumentasi`.
 class DokumentasiModel {
   final String id;
   final String eventId;
@@ -45,8 +51,9 @@ class DokumentasiModel {
   final String? ditinjauOleh;
   final DateTime? ditinjauPada;
   final DateTime dibuatPada;
+  final String? namaPengunggah;
 
-  // Signed URL temporary untuk menampilkan gambar dari storage privat
+  // Signed URL temporary untuk menampilkan gambar atau membuka PDF dari storage privat
   final String? signedUrl;
 
   const DokumentasiModel({
@@ -60,10 +67,23 @@ class DokumentasiModel {
     this.ditinjauOleh,
     this.ditinjauPada,
     required this.dibuatPada,
+    this.namaPengunggah,
     this.signedUrl,
   });
 
+  /// Nama berkas ringkas dari path storage.
+  String get namaFile {
+    final segments = fotoUrl.split('/');
+    return segments.isNotEmpty && segments.last.isNotEmpty ? segments.last : fotoUrl;
+  }
+
   factory DokumentasiModel.fromJson(Map<String, dynamic> json, {String? signedUrl}) {
+    String? pengunggah;
+    final profiles = json['profiles'];
+    if (profiles is Map) {
+      pengunggah = profiles['nama_lengkap'] as String?;
+    }
+
     return DokumentasiModel(
       id: json['id'] as String,
       eventId: json['event_id'] as String,
@@ -79,11 +99,17 @@ class DokumentasiModel {
       dibuatPada: json['dibuat_pada'] != null
           ? DateTime.parse(json['dibuat_pada'] as String).toLocal()
           : DateTime.now(),
+      namaPengunggah: pengunggah,
       signedUrl: signedUrl,
     );
   }
 
-  DokumentasiModel copyWith({String? signedUrl, StatusFotoDokumentasi? status, String? alasanPenolakan}) {
+  DokumentasiModel copyWith({
+    String? signedUrl,
+    StatusFotoDokumentasi? status,
+    String? alasanPenolakan,
+    String? namaPengunggah,
+  }) {
     return DokumentasiModel(
       id: id,
       eventId: eventId,
@@ -95,6 +121,7 @@ class DokumentasiModel {
       ditinjauOleh: ditinjauOleh,
       ditinjauPada: ditinjauPada,
       dibuatPada: dibuatPada,
+      namaPengunggah: namaPengunggah ?? this.namaPengunggah,
       signedUrl: signedUrl ?? this.signedUrl,
     );
   }
