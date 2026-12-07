@@ -28,6 +28,7 @@
 | 2026-10-13 | 0.8 | Kelompok | Menutup celah alur dokumentasi: menambah titik masuk Dokumentasi di Detail Event (tombol untuk Anggota yang sudah mendaftar, kartu untuk Pengurus) saat event Berlangsung atau Selesai; menambah aturan navigasi per peran; memperjelas bahwa Kode Pengurus diperiksa aplikasi sebelum akun dibuat; menambah catatan pemetaan frame desain ke layar aplikasi |
 | 2026-10-27 | 0.9 | Kelompok | Menambah peran Admin yang mempromosikan Anggota menjadi Pengurus dan menurunkannya kembali (menggantikan kode pengurus), atas saran asisten dosen; menghapus FR-18 dan FR-21; merevisi FR-01 dan FR-19; menambah FR-27 s/d FR-29; menambah layar 26 Kelola Pengguna (Tahap 1 menjadi 16 layar, total 26); menambah persona Admin dan aturan promosi |
 | 2026-11-13 | 1.0 | Kelompok | Menindaklanjuti review dosen: jabatan panitia event (Ketua, Sekretaris, Bendahara) yang melekat pada event dan wajib terisi, beserta tugasnya di aplikasi (persetujuan foto, realisasi biaya, pengumuman); notifikasi untuk semua peran dan semua jenis (usulan masuk, perubahan event, pengumuman, dan lainnya); pengingat H-2 dan H-1 dari server; ringkasan event di Beranda; ganti password. Menambah FR-30 s/d FR-38, FR-26 digantikan FR-33, layar 27 s/d 30 (Tahap 1 menjadi 20 layar, total 30) |
+| 2026-12-06 | 1.1 | Kelompok | Menindaklanjuti revisi hasil demo dosen: auto-generated alamat pada pengisian lokasi & peta (`InputAlamatOtomatis` + `PilihDiPeta` via OpenStreetMap Nominatim forward & reverse geocoding) di Layar 8 dan Layar 11; serta dukungan unggah, peninjauan Ketua, dan tampilan unduh **Laporan Tertulis Kegiatan (PDF)** pada modul dokumentasi (Layar 13, Layar 28, dan Layar 6) |
 
 ---
 
@@ -64,7 +65,7 @@ Produk ini dibuat untuk:
 5. Mencatat dan menampilkan rencana biaya kegiatan secara transparan (tanpa mengelola uang)
 6. Mempermudah anggota menemukan dan bergabung ke event bersih-bersih terdekat
 7. Memberi tahu pengaju tentang hasil usulannya, dan mengingatkan peserta akan event yang sudah didaftar
-8. Mendokumentasikan dampak nyata dari setiap event (foto before-after yang ditinjau, estimasi jumlah sampah terkumpul)
+8. Mendokumentasikan dampak nyata dari setiap event (foto before-after dan laporan tertulis PDF yang ditinjau Ketua, serta estimasi jumlah sampah terkumpul)
 9. Membagi tanggung jawab pelaksanaan lewat jabatan panitia per event (Ketua, Sekretaris, Bendahara) yang tugasnya dikerjakan di dalam aplikasi
 10. Memastikan semua pihak mendapat kabar yang relevan lewat notifikasi, termasuk perubahan event, pengumuman, dan pengingat
 
@@ -106,14 +107,14 @@ Produk ini dibuat untuk:
 - Admin dapat melihat daftar pengguna, mencari, dan mengubah peran Anggota menjadi Pengurus atau sebaliknya, dengan konfirmasi dan pencatatan otomatis
 - Jabatan panitia per event (Ketua, Sekretaris, Bendahara): wajib terisi tiga orang berbeda, dipilih Pengurus atau Admin saat membuat event atau menyetujui usulan, dan dapat diganti lewat Edit Event
 - Tugas jabatan yang dikerjakan di aplikasi: Ketua menyetujui foto dokumentasi, Bendahara mengisi realisasi biaya, Sekretaris membuat pengumuman, dengan Pengurus dan Admin sebagai cadangan
-- Pengurus dan Admin dapat membuat event secara langsung, termasuk rencana biaya, sumber dana, dan panitia
-- Anggota dapat mengajukan usulan event untuk ditinjau pengurus, dengan proposal PDF wajib, rencana biaya, dan sumber dana
+- Pengurus dan Admin dapat membuat event secara langsung, termasuk rencana biaya, sumber dana, panitia, serta pengisian lokasi via saran alamat otomatis (*autocomplete*) maupun pemilihan titik peta (*reverse geocoding*)
+- Anggota dapat mengajukan usulan event untuk ditinjau pengurus, dengan proposal PDF wajib, rencana biaya, sumber dana, serta lokasi lewat *autocomplete* alamat maupun peta interaktif (`PilihDiPeta`)
 - Pengurus dapat menolak usulan (dengan alasan) atau menyetujuinya lewat Formulir Persetujuan (termasuk memilih panitia)
 - Anggota dapat mencari, melihat detail, dan mendaftar (RSVP) ke event; kartu event di Beranda dapat dibuka di tempat ("Lihat detail") dengan peta mini dan tombol Google Maps
 - Rencana biaya kegiatan: tiga kategori (Peralatan, Konsumsi, Lain-lain) dengan total otomatis, label sumber dana, dan realisasi biaya yang diisi Bendahara (hanya pencatatan, tanpa transaksi uang)
 - Notifikasi dalam aplikasi untuk semua peran: usulan masuk, usulan disetujui atau ditolak, penunjukan panitia, foto menunggu dan hasil tinjauan foto, pengumuman, event dibatalkan atau diundur, dan pengingat
 - Pengingat event dari server (H-2 dan H-1) yang muncul di Pusat Notifikasi
-- Dokumentasi dampak event: foto before-after yang ditinjau Ketua, dan estimasi jumlah sampah
+- Dokumentasi dampak event: foto before-after dan laporan tertulis kegiatan (PDF maks 5 MB) yang ditinjau Ketua, estimasi jumlah sampah, serta tampilan hasil dokumentasi & laporan PDF disetujui di Detail Event
 - Ganti password dari layar Profil
 
 ### Out of Scope (Belum termasuk dalam tahap ini)
@@ -141,7 +142,7 @@ Produk ini dibuat untuk:
 3. **Ajukan Event (Anggota)** — usulan event beserta proposal PDF (wajib), rencana biaya, dan sumber dana
 4. **Review Usulan (Pengurus)** — membuka proposal dan rencana biaya, lalu menolak dengan alasan atau menyetujui lewat Formulir Persetujuan, termasuk memilih panitia
 5. **Cari & Ikut Event** — daftar event, RSVP, dan ringkasan event langsung di Beranda ("Lihat detail")
-6. **Dokumentasi Dampak** — foto before-after yang disetujui Ketua, dan estimasi jumlah sampah
+6. **Dokumentasi Dampak** — foto before-after dan laporan tertulis kegiatan (PDF) yang disetujui Ketua, tampilan hasilnya di Detail Event, dan estimasi jumlah sampah
 7. **Notifikasi & Pengingat** — untuk semua peran, semua jenis, termasuk pengingat H-2 dan H-1
 8. **Kelola Peran (Admin)** — mencari pengguna, mempromosikan Anggota menjadi Pengurus atau menurunkannya, dengan konfirmasi
 9. **Panitia Event dan Tugasnya** — Ketua menyetujui foto, Bendahara mengisi realisasi biaya, Sekretaris membuat pengumuman
@@ -155,20 +156,20 @@ Produk ini dibuat untuk:
 | --- | --- | --- | --- | --- |
 | FR-01 | Registrasi Akun | User dapat mendaftar dengan nama, email, dan password; semua pendaftar otomatis berperan Anggota | Calon Pengguna | High |
 | FR-02 | Login | User dapat masuk ke aplikasi menggunakan email & password | Pengurus, Anggota | High |
-| FR-03 | Buat Event Langsung | Pengurus atau Admin dapat membuat event baru (judul, lokasi, tanggal, jam mulai dan selesai, kuota, perlengkapan, rencana biaya, sumber dana, dan tiga jabatan panitia) tanpa perlu persetujuan. Event tidak dapat terbit sebelum ketiga jabatan terisi | Pengurus, Admin | High |
-| FR-04 | Ajukan Usulan Event | Anggota dapat mengajukan usulan event baru (judul, lokasi, tanggal, alasan) beserta proposal PDF, rencana biaya, dan sumber dana. Semua isian tersebut wajib | Anggota | High |
+| FR-03 | Buat Event Langsung | Pengurus atau Admin dapat membuat event baru (judul, lokasi via autocomplete alamat & peta `PilihDiPeta` dengan koordinat otomatis, tanggal, jam mulai dan selesai, kuota, perlengkapan, rencana biaya, sumber dana, dan tiga jabatan panitia) tanpa perlu persetujuan. Event tidak dapat terbit sebelum ketiga jabatan terisi | Pengurus, Admin | High |
+| FR-04 | Ajukan Usulan Event | Anggota dapat mengajukan usulan event baru (judul, lokasi via autocomplete alamat & peta `PilihDiPeta` dengan koordinat otomatis, tanggal, alasan) beserta proposal PDF, rencana biaya, dan sumber dana. Semua isian tersebut wajib | Anggota | High |
 | FR-05 | Review Usulan Event | Pengurus dapat melihat daftar usulan masuk, meninjau detailnya, membuka proposal, dan melihat rencana biaya | Pengurus | High |
 | FR-06 | Tolak Usulan | Pengurus dapat menolak usulan melalui dialog dengan kolom alasan penolakan yang wajib diisi | Pengurus | High |
 | FR-07 | Lihat Status Usulan | Anggota dapat melihat status usulan yang pernah diajukan (Menunggu/Disetujui/Ditolak) beserta alasan penolakan | Anggota | Medium |
 | FR-08 | Notifikasi Respons Usulan | Sistem membuat notifikasi untuk pengaju saat usulannya disetujui (disertai catatan pengurus jika ada) atau ditolak (disertai alasan) | Anggota | High |
 | FR-09 | Cari & Filter Event | Anggota dapat mencari dan memfilter event berdasarkan lokasi/tanggal | Anggota | High |
-| FR-10 | Lihat Detail Event | Pengguna dapat melihat informasi lengkap sebuah event: rencana biaya dan sumber dana, panitia (Ketua, Sekretaris, Bendahara), pengumuman, perbandingan rencana dan realisasi biaya (jika sudah diisi), penanda "Pengingat aktif" setelah mendaftar, dan kartu "Tugas Saya" bagi pemegang jabatan | Pengurus, Anggota | High |
+| FR-10 | Lihat Detail Event | Pengguna dapat melihat informasi lengkap sebuah event: rencana biaya dan sumber dana, panitia (Ketua, Sekretaris, Bendahara), pengumuman, perbandingan rencana dan realisasi biaya (jika sudah diisi), galeri foto & daftar Laporan Tertulis Kegiatan (PDF) yang berstatus `disetujui` (dapat dibuka/diunduh), penanda "Pengingat aktif" setelah mendaftar, dan kartu "Tugas Saya" bagi pemegang jabatan | Pengurus, Anggota | High |
 | FR-11 | RSVP Event | Anggota dapat mendaftar untuk mengikuti event yang tersedia | Anggota | High |
 | FR-12 | Pengingat Event | Sistem membuat notifikasi pengingat otomatis dari server: H-2 ("Event akan dilaksanakan 2 hari lagi") dan H-1, untuk peserta yang terdaftar dan panitia, satu kali per orang per event. Muncul di Pusat Notifikasi dan tidak dikirim untuk event yang dibatalkan | Anggota, Pengurus, Admin | High |
-| FR-13 | Upload Dokumentasi Before-After | Peserta yang terdaftar atau panitia dapat mengunggah foto sebelum dan sesudah aksi bersih-bersih. Foto berstatus Menunggu sampai ditinjau (FR-32); foto milik Ketua, Pengurus, dan Admin langsung Disetujui | Anggota, Pengurus, Admin | High |
+| FR-13 | Upload Dokumentasi & Laporan Tertulis | Peserta yang terdaftar atau panitia dapat mengunggah foto sebelum, foto sesudah, dan Laporan Tertulis Kegiatan berformat `.pdf` (maksimal 5 MB). Item berstatus Menunggu sampai ditinjau (FR-32), dapat dibuka/diunduh, dan dapat diunggah ulang jika ditolak; unggahan milik Ketua, Pengurus, dan Admin langsung Disetujui | Anggota, Pengurus, Admin | High |
 | FR-14 | Input Estimasi Sampah | Pengurus dapat mencatat estimasi jumlah sampah yang terkumpul | Pengurus | Medium |
 | FR-15 | Edit/Batalkan Event | Pengurus dapat mengubah detail event (jam, kuota, rencana biaya, dan panitia) atau membatalkannya. Pembatalan dan perubahan tanggal atau jam otomatis memberi notifikasi ke peserta dan panitia (FR-35) | Pengurus, Admin | Medium |
-| FR-16 | Lihat Galeri Dampak | Pengguna dapat melihat dokumentasi before-after dari event yang sudah selesai. Hanya foto yang sudah disetujui yang tampil | Pengurus, Anggota | Low |
+| FR-16 | Lihat Galeri Dampak | Pengguna dapat melihat dokumentasi before-after dan laporan tertulis PDF dari event yang sudah selesai atau berlangsung. Hanya item yang sudah disetujui yang tampil | Pengurus, Anggota | Low |
 | FR-17 | Kelola Profil | User dapat melihat dan mengedit data profil miliknya | Pengurus, Anggota | Low |
 | FR-18 | *(Dihapus pada v0.9)* | Kode Pengurus dihapus dan digantikan oleh FR-27 dan FR-28. Nomor ini tidak dipakai lagi | - | - |
 | FR-19 | Pembatasan Akses Berdasarkan Peran | Fitur Pengurus (buat event, review dan setujui/tolak usulan, edit/batalkan event, input estimasi sampah, menunjuk panitia) tidak dapat diakses Anggota. Fitur Admin (daftar pengguna dan ubah peran) hanya dapat diakses Admin. Hak jabatan (Ketua, Sekretaris, Bendahara) hanya berlaku pada event tempat ia ditunjuk, dengan Pengurus dan Admin sebagai cadangan. Peran hanya dapat diubah lewat fungsi khusus Admin. Proposal hanya dapat dibuka oleh pengaju dan Pengurus; notifikasi hanya dapat dibaca pemiliknya | Sistem | High |
@@ -184,7 +185,7 @@ Produk ini dibuat untuk:
 | FR-29 | Pencatatan Perubahan Peran | Setiap perubahan peran dicatat otomatis oleh sistem (siapa mengubah siapa, dari peran apa ke peran apa, kapan). Tampilan riwayat belum termasuk tahap ini | Sistem | Medium |
 | FR-30 | Jabatan Panitia Event | Setiap event memiliki tiga jabatan wajib, yaitu Ketua, Sekretaris, dan Bendahara, masing-masing satu orang berbeda dari Anggota atau Pengurus (Admin tidak ditunjuk). Jabatan melekat pada event, bukan peran akun. Penunjukan dilakukan Pengurus atau Admin saat membuat event (FR-03) atau menyetujui usulan (FR-24), dan yang ditunjuk menerima notifikasi | Pengurus, Admin | High |
 | FR-31 | Ganti Panitia | Pengurus atau Admin dapat mengganti pemegang jabatan lewat Edit Event. Ketiga jabatan tetap terisi, dan yang ditunjuk maupun yang digantikan menerima notifikasi | Pengurus, Admin | Medium |
-| FR-32 | Persetujuan Dokumentasi | Ketua event meninjau foto berstatus Menunggu: menyetujui, atau menolak dengan alasan wajib. Pengunggah diberi tahu, dan foto yang ditolak dapat diganti sehingga kembali berstatus Menunggu. Ketua diberi notifikasi saat ada foto menunggu. Pengurus dan Admin sebagai cadangan | Ketua, Pengurus, Admin | High |
+| FR-32 | Persetujuan Dokumentasi | Ketua event meninjau foto maupun laporan tertulis PDF berstatus Menunggu (termasuk membuka/mengunduh berkas PDF): menyetujui, atau menolak dengan alasan wajib melalui mekanisme persetujuan yang sama (`tinjau_foto`). Pengunggah diberi tahu, dan berkas yang ditolak dapat diganti sehingga kembali berstatus Menunggu. Ketua diberi notifikasi saat ada item menunggu. Pengurus dan Admin sebagai cadangan | Ketua, Pengurus, Admin | High |
 | FR-33 | Realisasi Biaya | Bendahara event mengisi biaya yang benar-benar keluar per kategori (Peralatan, Konsumsi, Lain-lain) beserta catatan, setelah event dimulai. Detail Event menampilkan rencana dibanding realisasi dan selisihnya. Pengurus dan Admin sebagai cadangan. Menggantikan FR-26 | Bendahara, Pengurus, Admin | High |
 | FR-34 | Pengumuman Event | Sekretaris event menulis pengumuman (judul dan isi). Semua peserta dan panitia menerima notifikasi, dan pengumuman tampil di Detail Event. Pengurus dan Admin sebagai cadangan | Sekretaris, Pengurus, Admin | High |
 | FR-35 | Notifikasi Perubahan Event | Saat event dibatalkan, atau tanggal atau jamnya berubah (diundur), sistem otomatis memberi notifikasi ke peserta dan panitia | Sistem | High |
@@ -231,13 +232,13 @@ Produk ini dibuat untuk:
 | Buat event langsung | Tidak | Ya | Ya |
 | Tolak usulan atau setujui lewat Formulir Persetujuan | Tidak | Ya | Ya |
 | Edit atau batalkan event (termasuk rencana biaya) | Tidak | Ya | Ya |
-| Upload foto before-after | Ya (jika sudah RSVP atau panitia event itu) | Ya | Ya |
+| Upload foto before-after & laporan tertulis (PDF) | Ya (jika sudah RSVP atau panitia event itu) | Ya | Ya |
 | Input estimasi sampah | Tidak | Ya | Ya |
 | Lihat dan tandai dibaca notifikasi | Ya (hanya miliknya) | Ya (hanya miliknya) | Ya (hanya miliknya) |
 | Lihat daftar pengguna (termasuk email) | Tidak | Tidak | Ya |
 | Ubah peran Anggota dan Pengurus | Tidak | Tidak | Ya |
 | Menunjuk atau mengganti panitia event | Tidak | Ya | Ya |
-| Tinjau foto dokumentasi | Hanya Ketua event itu | Ya (cadangan) | Ya (cadangan) |
+| Tinjau dokumentasi (foto & laporan PDF) | Hanya Ketua event itu | Ya (cadangan) | Ya (cadangan) |
 | Isi realisasi biaya | Hanya Bendahara event itu | Ya (cadangan) | Ya (cadangan) |
 | Buat pengumuman event | Hanya Sekretaris event itu | Ya (cadangan) | Ya (cadangan) |
 | Ganti password sendiri | Ya | Ya | Ya |
@@ -281,7 +282,7 @@ Dibuka dari kartu **"Tugas Saya"** di Detail Event, yang hanya tampil bagi pemeg
 
 | Jabatan | Tugas di aplikasi | Layar | Hasil nyata |
 | --- | --- | --- | --- |
-| Ketua | Meninjau foto before-after yang diunggah peserta: setujui, atau tolak dengan alasan wajib | 28 Persetujuan Dokumentasi | Foto disetujui tampil di galeri. Foto ditolak membuat pengunggah menerima notifikasi berisi alasan dan dapat mengganti foto |
+| Ketua | Meninjau foto before-after dan laporan tertulis (PDF) yang diunggah peserta/panitia: buka pratinjau foto atau PDF, setujui, atau tolak dengan alasan wajib | 28 Persetujuan Dokumentasi | Foto & laporan disetujui tampil di Detail Event. Item ditolak membuat pengunggah menerima notifikasi berisi alasan dan dapat mengganti berkasnya |
 | Bendahara | Mengisi biaya yang benar-benar keluar per kategori dan catatan, setelah event dimulai | 29 Realisasi Biaya | Detail Event menampilkan rencana dibanding realisasi dan selisihnya, terlihat semua peserta |
 | Sekretaris | Menulis pengumuman (judul dan isi) untuk peserta event | 30 Buat Pengumuman | Semua peserta dan panitia menerima notifikasi, dan pengumuman tertulis di Detail Event |
 
@@ -289,11 +290,11 @@ Pengurus dan Admin dapat mengerjakan ketiga tugas itu sebagai cadangan jika peme
 
 ### Aturan Dokumentasi
 
-- Foto yang diunggah peserta berstatus **Menunggu**, lalu menjadi **Disetujui** atau **Ditolak** oleh Ketua (cadangan: Pengurus dan Admin).
-- Foto milik Ketua, Pengurus, dan Admin langsung Disetujui.
-- Foto yang belum disetujui hanya terlihat oleh pengunggah, Ketua, Pengurus, dan Admin. Galeri hanya menampilkan foto yang disetujui.
-- Foto yang ditolak disertai alasan wajib. Pengunggah dapat mengganti berkas, dan statusnya kembali Menunggu.
-- Keterbatasan yang diterima: berkas foto belum disetujui secara teknis dapat dibuka pengguna login yang mengetahui lokasi berkasnya. Yang disembunyikan adalah daftarnya.
+- Foto before-after (`sebelum`, `sesudah`) maupun **Laporan Tertulis Kegiatan** (`laporan`, berformat `.pdf` maks 5 MB) yang diunggah peserta/panitia berstatus **Menunggu**, lalu menjadi **Disetujui** atau **Ditolak** oleh Ketua (cadangan: Pengurus dan Admin).
+- Unggahan milik Ketua, Pengurus, dan Admin langsung Disetujui.
+- Item yang belum disetujui hanya terlihat oleh pengunggah, Ketua, Pengurus, dan Admin. Detail Event hanya menampilkan foto dan laporan tertulis PDF yang sudah **Disetujui**.
+- Item yang ditolak disertai alasan wajib. Pengunggah dapat mengganti berkas (foto atau PDF), dan statusnya kembali Menunggu.
+- Keterbatasan yang diterima: berkas belum disetujui secara teknis dapat dibuka pengguna login yang mengetahui lokasi berkasnya. Yang disembunyikan adalah daftarnya.
 
 ### Aturan Notifikasi dan Pengingat
 
@@ -314,11 +315,14 @@ Pusat Notifikasi dan ikon lonceng berlaku untuk **semua peran**.
 - Penjadwal harian memerlukan ekstensi penjadwalan di Supabase. Jika tidak tersedia, pemeriksaan dijalankan manual lewat satu perintah database, misalnya saat demo.
 - Keterbatasan yang diterima: notifikasi hanya terlihat saat aplikasi dibuka (bukan push).
 
-### Aturan Ringkasan Event dan Peta
+### Aturan Ringkasan Event, Peta, dan Pengisian Alamat
 
 - Kartu event di Beranda memiliki penanda "Lihat detail" yang membuka panel ringkasan di tempat: deskripsi, tanggal dan jam, kuota, panitia, dan peta mini.
 - Peta mini memakai OpenStreetMap dan menampilkan pin pada koordinat event. Tombol "Buka di Google Maps" membuka lokasi yang sama di Google Maps.
 - Jika event tidak memiliki koordinat, ringkasan hanya menampilkan alamat dan tombol pencarian di Google Maps.
+- Pada **Form Buat/Edit Event (Layar 8)** dan **Form Ajukan Usulan (Layar 11)**, kolom lokasi mendukung:
+  1. **Saran alamat otomatis (*autocomplete* forward geocoding)** melalui OpenStreetMap Nominatim saat mengetik minimal 3 karakter (debounce 500 ms), yang langsung mengisi teks alamat dan koordinat `lat`/`lng` saat saran dipilih.
+  2. **Pemilih titik peta (`PilihDiPeta`)** yang memusatkan peta pada koordinat aktif (jika sudah ada) dan melakukan **deteksi alamat otomatis (*reverse geocoding*)** saat titik pada peta diketuk/digeser, sehingga mengisi kolom lokasi secara otomatis namun tetap dapat diedit manual (misalnya menambahkan patokan titik kumpul).
 
 ### Status Data
 
@@ -353,19 +357,19 @@ Total: **30 screen**, dibagi menjadi 3 tahap. Hanya Tahap 1 (20 screen) yang waj
 | 3 | Register | Semua | Daftar akun (nama, email, password). Semua akun baru menjadi Anggota | FR-01 |
 | 4 | Beranda | Anggota, Pengurus, Admin | Event terdekat dan berikutnya. Tiap kartu event punya penanda "Lihat detail" yang membuka ringkasan di tempat (deskripsi, tanggal dan jam, kuota, panitia, peta mini, tombol Buka di Google Maps). Tombol aksi cepat menyesuaikan peran ("Buat Event" untuk Pengurus dan Admin, "Ajukan Event" untuk Anggota). Ikon lonceng dengan lencana notifikasi untuk semua peran | FR-19, FR-25, FR-37 |
 | 5 | Daftar Event (Cari & Filter) | Pengurus, Anggota | List event, pencarian, filter lokasi/tanggal | FR-09 |
-| 6 | Detail Event | Pengurus, Anggota | Info lengkap event, panitia, pengumuman, rencana biaya beserta realisasinya, daftar peserta, tombol RSVP (Anggota) atau Edit/Batalkan (Pengurus), penanda "Pengingat aktif" setelah mendaftar. Kartu "Tugas Saya" bagi pemegang jabatan (membuka layar 28, 29, atau 30). Saat event Berlangsung atau Selesai: tombol "Unggah Dokumentasi" untuk Anggota yang sudah mendaftar atau panitia, kartu "Dokumentasi" untuk Pengurus | FR-10, FR-11, FR-12, FR-13, FR-15, FR-23, FR-30, FR-33, FR-34 |
+| 6 | Detail Event | Pengurus, Anggota | Info lengkap event, panitia, pengumuman, rencana biaya beserta realisasinya, daftar peserta, tombol RSVP (Anggota) atau Edit/Batalkan (Pengurus), penanda "Pengingat aktif" setelah mendaftar, serta hasil dokumentasi disetujui (galeri foto before-after dan daftar Laporan Tertulis Kegiatan PDF yang dapat dibuka/diunduh). Kartu "Tugas Saya" bagi pemegang jabatan (membuka layar 28, 29, atau 30). Saat event Berlangsung atau Selesai: tombol "Unggah Dokumentasi" untuk Anggota yang sudah mendaftar atau panitia, kartu "Dokumentasi" untuk Pengurus | FR-10, FR-11, FR-12, FR-13, FR-15, FR-16, FR-23, FR-30, FR-33, FR-34 |
 | 7 | Profil | Pengurus, Anggota, Admin | Lihat/edit data diri, tampil peran, tautan "Ganti Password" ke layar 27, tombol Logout. Khusus Admin: kartu "Kelola Pengguna" yang membuka layar 26 | FR-17, FR-20, FR-27, FR-38 |
-| 8 | Form Buat Event | Pengurus, Admin | Buat event baru, termasuk rencana biaya, sumber dana, dan bagian Panitia (pemilih Ketua, Sekretaris, Bendahara, wajib). Dipakai ulang sebagai mode Edit Event, termasuk mengganti panitia | FR-03, FR-15, FR-23, FR-30, FR-31 |
+| 8 | Form Buat Event | Pengurus, Admin | Buat event baru dengan pengisian lokasi otomatis (autocomplete alamat & pilih titik di peta dengan *reverse geocoding*), rencana biaya, sumber dana, dan bagian Panitia (pemilih Ketua, Sekretaris, Bendahara, wajib). Dipakai ulang sebagai mode Edit Event, termasuk mengganti panitia | FR-03, FR-15, FR-23, FR-30, FR-31 |
 | 9 | Daftar Usulan Masuk | Pengurus | List usulan event dari anggota | FR-05 |
 | 10 | Detail Usulan (Setujui/Tolak) | Pengurus | Review satu usulan: kartu proposal (lihat/unduh), rencana biaya, sumber dana. Tombol Tolak membuka dialog alasan, tombol Setujui membuka Formulir Persetujuan | FR-05, FR-06, FR-22 |
-| 11 | Form Ajukan Usulan Event | Anggota | Isi usulan, unggah proposal PDF, isi rencana biaya dan sumber dana, lalu kirim ke pengurus | FR-04, FR-22, FR-23 |
+| 11 | Form Ajukan Usulan Event | Anggota | Isi usulan dengan lokasi otomatis (autocomplete alamat & pilih titik di peta dengan *reverse geocoding*), unggah proposal PDF, isi rencana biaya dan sumber dana, lalu kirim ke pengurus | FR-04, FR-22, FR-23 |
 | 12 | Status Usulan Saya | Anggota | List usulan yang pernah diajukan beserta statusnya dan alasan penolakan | FR-07 |
-| 13 | Upload Dokumentasi Event | Pengurus, Anggota | Upload foto before-after (berstatus Menunggu sampai ditinjau, ditampilkan beserta statusnya); estimasi sampah hanya untuk Pengurus. Dibuka dari Detail Event (layar 6) saat event Berlangsung atau Selesai | FR-13, FR-14, FR-32 |
+| 13 | Upload Dokumentasi Event | Pengurus, Anggota | Upload foto before-after dan **Laporan Tertulis Kegiatan (PDF maks 5 MB)**; seluruh item tampil beserta statusnya (Menunggu, Disetujui, Ditolak beserta alasan), tombol "Lihat / Unduh PDF" untuk berkas PDF, dan tombol unggah ulang jika ditolak; estimasi sampah hanya untuk Pengurus. Dibuka dari Detail Event (layar 6) saat event Berlangsung atau Selesai | FR-13, FR-14, FR-32 |
 | 14 | Formulir Persetujuan Usulan | Pengurus, Admin | Tanggal, jam mulai dan selesai, kuota, perlengkapan, rencana biaya, sumber dana, bagian Panitia (wajib), dan catatan untuk pengaju; tombol "Setujui dan Terbitkan Event" | FR-24, FR-23, FR-30 |
 | 15 | Pusat Notifikasi | Anggota, Pengurus, Admin | Daftar notifikasi semua jenis (lihat Aturan Notifikasi), penanda belum dibaca, tandai dibaca. Setiap baris membuka layar terkait | FR-08, FR-12, FR-25, FR-35, FR-36 |
 | 26 | Kelola Pengguna | Admin | Daftar pengguna (nama, email, peran, tanggal bergabung), pencarian, filter peran, dan tombol ubah peran dengan dialog konfirmasi. Dibuka dari Profil Admin | FR-27, FR-28 |
 | 27 | Ganti Password | Semua | Password saat ini, password baru, ulangi password baru. Dibuka dari Profil | FR-38 |
-| 28 | Persetujuan Dokumentasi | Ketua (cadangan: Pengurus, Admin) | Daftar foto menunggu pada satu event dengan pratinjau; tombol Setujui, dan tombol Tolak yang membuka dialog alasan wajib. Dibuka dari kartu Tugas Saya | FR-32 |
+| 28 | Persetujuan Dokumentasi | Ketua (cadangan: Pengurus, Admin) | Daftar foto dan Laporan Tertulis (PDF) pada satu event dengan pratinjau foto atau kartu dokumen PDF + tombol "Buka / Unduh PDF"; tombol Setujui, dan tombol Tolak yang membuka dialog alasan wajib. Dibuka dari kartu Tugas Saya | FR-32 |
 | 29 | Realisasi Biaya | Bendahara (cadangan: Pengurus, Admin) | Rencana dan realisasi per kategori berdampingan, isian realisasi, catatan, selisih otomatis, tombol Simpan. Dibuka dari kartu Tugas Saya | FR-33 |
 | 30 | Buat Pengumuman | Sekretaris (cadangan: Pengurus, Admin) | Judul dan isi pengumuman, tombol Kirim, dan daftar pengumuman sebelumnya. Dibuka dari kartu Tugas Saya | FR-34 |
 
@@ -412,7 +416,9 @@ Bagian ini dicatat agar tidak terlupa saat desain dan coding.
 | Pemilih Panitia | Screen 8, 14 | Lembar bawah dengan pencarian nama, menampilkan nama dan peran (tanpa email), dipakai untuk memilih Ketua, Sekretaris, dan Bendahara |
 | Kartu "Tugas Saya" | Screen 6 | Tampil hanya bagi pemegang jabatan (dan cadangan), membuka layar 28, 29, atau 30 sesuai jabatan |
 | Panel Ringkasan Event dan Peta Mini | Screen 4 | Panel yang membuka di tempat dari "Lihat detail", berisi peta mini dan tombol Buka di Google Maps |
-| Dialog Tolak Foto (alasan wajib) | Screen 28 | Pop-up alasan saat Ketua menolak foto |
+| Dialog Tolak Dokumentasi (alasan wajib) | Screen 28 | Pop-up alasan saat Ketua menolak foto atau laporan tertulis PDF |
+| Input Alamat Autocomplete & Pemilih Peta (`InputAlamatOtomatis` + `PilihDiPeta`) | Screen 8, 11 | Saran alamat otomatis saat mengetik (`cariAlamat`) serta deteksi alamat otomatis saat memilih titik pada peta (`reverseGeocode`) yang mengisi teks lokasi beserta koordinat `lat`/`lng` |
+| Kartu Laporan Tertulis (PDF) & Pratinjau Unduh | Screen 6, 13, 28 | Kartu berkas PDF maksimal 5 MB dengan tombol lihat/unduh via signed URL (`url_launcher`) |
 | Perbandingan Rencana dan Realisasi Biaya | Screen 6, 29 | Dua kolom dengan selisih otomatis |
 | Daftar Pengumuman | Screen 6, 30 | Daftar pengumuman terbaru pada event |
 | Loading & Error State | Semua screen | Indikator memuat dan pesan gagal koneksi |

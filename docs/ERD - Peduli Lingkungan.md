@@ -1,6 +1,6 @@
 # ERD dan Struktur Data: Peduli Lingkungan
 
-Dokumen ini disesuaikan dengan **PRD v1.0**: peran Anggota, Pengurus, dan Admin; jabatan panitia per event (Ketua, Sekretaris, Bendahara) beserta tugasnya; alur usulan dengan proposal dan rencana biaya; notifikasi untuk semua peran; dan dokumentasi dampak yang ditinjau Ketua.
+Dokumen ini disesuaikan dengan **PRD v1.1**: peran Anggota, Pengurus, dan Admin; jabatan panitia per event (Ketua, Sekretaris, Bendahara) beserta tugasnya; alur usulan dengan proposal dan rencana biaya; notifikasi untuk semua peran; serta dokumentasi dampak (foto before-after dan laporan tertulis PDF) yang ditinjau Ketua.
 
 **Backend:** Supabase (PostgreSQL), keputusan tim. Struktur tabel tidak bergantung pada bahasa aplikasi (Flutter).
 
@@ -237,15 +237,15 @@ Pasangan `event_id` dan `user_id` harus unik, supaya satu orang tidak bisa menda
 
 ### DOKUMENTASI
 
-Foto before-after. Satu orang punya paling banyak satu foto sebelum dan satu foto sesudah per event.
+Foto before-after dan Laporan Tertulis Kegiatan (PDF). Satu orang punya paling banyak satu foto sebelum, satu foto sesudah, dan satu laporan tertulis PDF per event.
 
 | Kolom | Tipe | Keterangan |
 | --- | --- | --- |
 | id | uuid (PK) |  |
 | event_id | uuid (FK) |  |
 | diunggah_oleh | uuid (FK) |  |
-| jenis | text | `sebelum` atau `sesudah` |
-| foto_url | text | Lokasi file di bucket `dokumentasi` (bukan tautan publik). Untuk menampilkan foto, aplikasi membuat tautan sementara |
+| jenis | text | `'sebelum'` (foto sebelum kegiatan), `'sesudah'` (foto sesudah kegiatan), atau `'laporan'` (Laporan Tertulis Kegiatan berformat PDF) — diatur oleh constraint `dokumentasi_jenis_check` pada migrasi `07_laporan_tertulis_dokumentasi.sql` |
+| foto_url | text | Lokasi berkas (foto atau PDF laporan tertulis) di bucket privat `dokumentasi` (bukan tautan publik). Untuk menampilkan foto atau membuka/mengunduh PDF, aplikasi membuat tautan sementara (signed URL) |
 | status | text | `menunggu`, `disetujui`, atau `ditolak`. **Ditentukan server**, bukan aplikasi |
 | alasan_penolakan | text (boleh kosong) | Wajib jika `ditolak` |
 | ditinjau_oleh, ditinjau_pada | uuid, timestamp (boleh kosong) | Peninjau dan waktunya |
@@ -253,7 +253,7 @@ Foto before-after. Satu orang punya paling banyak satu foto sebelum dan satu fot
 
 Kombinasi `event_id`, `diunggah_oleh`, dan `jenis` harus unik.
 
-**Aturan status:** foto baru dari peserta atau panitia berstatus `menunggu`. Foto milik Ketua event itu, Pengurus, dan Admin langsung `disetujui`. Pengunggah hanya boleh mengganti berkas foto (`foto_url`), dan setelah diganti status dihitung ulang (kembali `menunggu` untuk peserta). Kolom status tidak bisa diubah dari aplikasi, hanya lewat fungsi `tinjau_foto`.
+**Aturan status:** item baru dari peserta atau panitia (baik foto `'sebelum'`/`'sesudah'` maupun laporan tertulis `'laporan'`) berstatus `menunggu`. Item milik Ketua event itu, Pengurus, dan Admin langsung `disetujui`. Pengunggah hanya boleh mengganti path berkas (`foto_url`), dan setelah diganti status dihitung ulang oleh pemicu server (kembali `menunggu` untuk peserta/panitia non-Ketua). Kolom status tidak bisa diubah langsung dari aplikasi, hanya lewat fungsi RPC `tinjau_foto` (berlaku untuk seluruh jenis dokumentasi, termasuk `'laporan'`).
 
 ### NOTIFIKASI
 
@@ -314,8 +314,8 @@ Pengumuman dari Sekretaris (FR-34).
 
 | Bucket | Isi | Akses |
 | --- | --- | --- |
-| `proposal` | File PDF proposal, maksimal 5 MB | **Privat**: hanya pengaju dan Pengurus |
-| `dokumentasi` | Foto before-after | Dapat dibaca pengguna yang masuk. Keterbatasan: berkas foto yang belum disetujui secara teknis bisa dibuka pengguna login yang mengetahui lokasinya. Yang disembunyikan adalah daftarnya di tabel DOKUMENTASI |
+| `proposal` | File PDF proposal, maksimal 5 MB (`5242880` byte) | **Privat**: hanya pengaju dan Pengurus |
+| `dokumentasi` | Foto before-after (`image/jpeg`, `image/png`, `image/webp`) dan Laporan Tertulis (`application/pdf`), maksimal 5 MB (`5242880` byte) | **Privat** (akses baca pengguna login via signed URL). Keterbatasan: berkas yang belum disetujui secara teknis bisa dibuka pengguna login yang mengetahui path lokasinya. Yang disembunyikan adalah daftarnya melalui RLS tabel `DOKUMENTASI` |
 
 ---
 
@@ -331,7 +331,7 @@ Aturan ini menegakkan FR-19 di sisi database, bukan hanya di aplikasi.
 | PANITIA_EVENT | Lihat semua. Tidak bisa mengubah | Sama dengan Anggota. Penetapan hanya lewat fungsi | Sama dengan Pengurus |
 | PENGUMUMAN_EVENT | Lihat semua. Penulisan hanya lewat fungsi | Sama dengan Anggota | Sama dengan Anggota |
 | PARTISIPASI | Daftar atas namanya sendiri, hanya jika event belum dibatalkan, belum selesai, dan kuota belum penuh. Lihat daftar peserta | Sama dengan Anggota | Sama dengan Anggota |
-| DOKUMENTASI | Unggah atas namanya sendiri jika sudah terdaftar atau panitia event itu, event sudah dimulai dan tidak dibatalkan. Lihat foto **disetujui** dan fotonya sendiri. Hanya boleh mengganti berkas foto. Ketua event juga melihat foto yang menunggu | Unggah. Lihat semua foto | Sama dengan Pengurus |
+| DOKUMENTASI | Unggah foto atau laporan PDF atas namanya sendiri jika sudah terdaftar atau panitia event itu, event sudah dimulai dan tidak dibatalkan. Lihat item **disetujui** dan unggahannya sendiri. Hanya boleh mengganti path berkas (`foto_url`). Ketua event juga melihat item yang menunggu | Unggah. Lihat semua item dokumentasi (foto & laporan PDF) | Sama dengan Pengurus |
 | NOTIFIKASI | Baca dan tandai dibaca **hanya milik sendiri**. Tidak bisa membuat notifikasi dari aplikasi | Sama dengan Anggota | Sama dengan Anggota |
 | RIWAYAT_PERAN | Tidak ada akses | Tidak ada akses | Hanya baca. Diisi oleh fungsi `ubah_peran` |
 | Bucket `proposal` | Unggah ke folder miliknya sendiri. Buka hanya file miliknya | Buka semua file | Buka semua file |
@@ -368,7 +368,7 @@ Hak **jabatan** (Ketua, Sekretaris, Bendahara) dicek per event di fungsi databas
 
 **Fungsi tetapkan panitia:** hanya Pengurus atau Admin. Mengganti ketiga jabatan sekaligus pada event yang sudah ada. Orang baru dan orang yang digantikan diberi notifikasi.
 
-**Fungsi tinjau foto:** hanya Ketua event itu, atau Pengurus dan Admin sebagai cadangan. Hanya untuk foto berstatus `menunggu`. Menolak butuh alasan. Pengunggah diberi notifikasi.
+**Fungsi tinjau foto:** hanya Ketua event itu, atau Pengurus dan Admin sebagai cadangan. Hanya untuk item berstatus `menunggu` pada tabel `DOKUMENTASI` — berlaku seragam untuk foto (`'sebelum'`, `'sesudah'`) maupun laporan tertulis PDF (`'laporan'`). Menolak butuh alasan. Pengunggah diberi notifikasi.
 
 **Fungsi simpan realisasi biaya:** hanya Bendahara event itu, atau cadangan. Hanya setelah event dimulai dan tidak dibatalkan. Ketiga jumlah wajib diisi dan tidak negatif.
 
@@ -392,7 +392,7 @@ Dipanggil dari Flutter dengan `supabase.rpc('nama_fungsi', params: {...})`.
 | `tetapkan_panitia` | `p_event_id`, `p_ketua`, `p_sekretaris`, `p_bendahara` | tidak ada | Pengurus, Admin |
 | `setujui_usulan` | `p_usulan_id`, `p_tanggal`, `p_jam_mulai`, `p_jam_selesai`, `p_kuota` (boleh kosong), `p_perlengkapan`, `p_biaya_peralatan`, `p_biaya_konsumsi`, `p_biaya_lainnya`, `p_sumber_dana`, `p_catatan`, `p_ketua`, `p_sekretaris`, `p_bendahara` | id event yang terbit | Pengurus, Admin |
 | `tolak_usulan` | `p_usulan_id` (uuid), `p_alasan` (text) | tidak ada | Pengurus, Admin |
-| `tinjau_foto` | `p_dokumentasi_id`, `p_setuju` (boolean), `p_alasan` (wajib jika menolak) | tidak ada | Ketua event itu, Pengurus, Admin |
+| `tinjau_foto` | `p_dokumentasi_id`, `p_setuju` (boolean), `p_alasan` (wajib jika menolak) | tidak ada | Ketua event itu, Pengurus, Admin (berlaku untuk seluruh `jenis` pada `public.dokumentasi`, termasuk `'laporan'`) |
 | `simpan_realisasi_biaya` | `p_event_id`, `p_peralatan`, `p_konsumsi`, `p_lainnya`, `p_catatan` (boleh kosong) | tidak ada | Bendahara event itu, Pengurus, Admin |
 | `kirim_pengumuman` | `p_event_id`, `p_judul`, `p_isi` | id pengumuman | Sekretaris event itu, Pengurus, Admin |
 | `is_panitia` | `p_event_id`, `p_jabatan` (boleh kosong) | benar atau salah | Pengguna login (untuk menampilkan kartu Tugas Saya) |
@@ -405,10 +405,10 @@ Semua fungsi melempar pesan error berbahasa Indonesia, misalnya jika pemanggil t
 
 ### Konvensi Penyimpanan File
 
-| Bucket | Pola lokasi file | Batas |
+| Bucket | Pola lokasi file | Batas & MIME Diizinkan |
 | --- | --- | --- |
-| `proposal` | `<id-pengguna>/<nama-file>.pdf` | PDF, maksimal 5 MB |
-| `dokumentasi` | `<id-event>/<id-pengguna>/<sebelum atau sesudah>.<jpg, png, atau webp>` | Gambar, maksimal 5 MB |
+| `proposal` | `<id-pengguna>/<nama-file>.pdf` | PDF (`application/pdf`), maksimal 5 MB (`5242880` byte) |
+| `dokumentasi` | `{event_id}/{user_id}/{nama_file}` (di aplikasi: `<event_id>/<user_id>/<jenis>_<timestamp>.<ekstensi>`) | Gambar (`image/jpeg`, `image/png`, `image/webp`) dan Laporan Tertulis (`application/pdf`), maksimal 5 MB (`5242880` byte) |
 
 Karena kedua bucket privat, file ditampilkan lewat tautan sementara (signed URL), dan kolom `proposal_path` serta `foto_url` menyimpan **lokasi file di bucket**, bukan alamat yang bisa dibuka langsung. Pola lokasi di atas wajib diikuti, karena aturan akses file membaca id pengguna dari lokasi tersebut.
 
@@ -490,13 +490,31 @@ Karena kedua bucket privat, file ditampilkan lewat tautan sementara (signed URL)
 | Pemicu baru: usulan masuk, perubahan event, status foto | Notifikasi otomatis dan status foto ditentukan server |
 | Pengingat dipindah dari perangkat ke server (H-2 dan H-1) | Bisa didemokan di Chrome dan tampil di Pusat Notifikasi |
 
+**Versi 5 (revisi hasil demo dosen — migrasi `supabase/07_laporan_tertulis_dokumentasi.sql`):**
+
+| Perubahan | Alasan |
+| --- | --- |
+| `public.dokumentasi`: `dokumentasi_jenis_check` diperluas ke `'sebelum'`, `'sesudah'`, `'laporan'` | Mendukung unggah dan verifikasi **Laporan Tertulis Kegiatan (PDF)** di samping foto before-after (FR-13, FR-32) |
+| Storage bucket `dokumentasi`: `allowed_mime_types` diperluas dengan `'application/pdf'` (tetap maks 5 MB / `5242880` byte) | Memungkinkan penyimpanan laporan tertulis PDF di bucket privat `dokumentasi` dengan pola `{event_id}/{user_id}/{nama_file}` |
+| Kontrak RPC `tinjau_foto` dipertahankan tanpa perubahan tanda tangan | Berlaku seragam untuk seluruh jenis baris di `public.dokumentasi`, termasuk item `'laporan'` |
+
+### Daftar Skrip Migrasi Database (`supabase/`)
+
+1. `01_tabel.sql` — skema tabel awal dan indeks
+2. `02_fungsi.sql` — fungsi dan pemicu persetujuan/penolakan usulan
+3. `03_aturan_akses.sql` — kebijakan Row Level Security (RLS) per peran
+4. `04_storage_dan_data_awal.sql` — bucket privat `proposal` & `dokumentasi` beserta kebijakan storage
+5. `05_admin_menggantikan_kode.sql` — peran Admin, `ubah_peran`, `daftar_pengguna`, dan `riwayat_peran`
+6. `06_panitia_notifikasi_tugas.sql` — tabel `panitia_event` & `pengumuman_event`, `buat_event`, `tetapkan_panitia`, `tinjau_foto`, `simpan_realisasi_biaya`, `kirim_pengumuman`, notifikasi 13 jenis, dan pengingat H-2/H-1
+7. `07_laporan_tertulis_dokumentasi.sql` — perluasan constraint `dokumentasi_jenis_check` (`'sebelum'`, `'sesudah'`, `'laporan'`) dan penambahan `'application/pdf'` pada `allowed_mime_types` bucket `dokumentasi`
+
 ---
 
 ## 6. Keputusan Desain
 
 1. **Event hasil usulan dibuat lewat Formulir Persetujuan.** Jam wajib, kuota boleh kosong (tanpa batas). Aturan lama (kuota dan jam kosong, dilengkapi belakangan) sudah dicabut.
 2. **Status event dihitung, bukan disimpan.** Ini menyederhanakan implementasi, tapi berarti tidak ada tombol "Mulai Event" atau "Selesaikan Event".
-3. **Foto per peserta.** Setiap peserta bisa mengunggah satu foto sebelum dan satu sesudah. Galeri Dampak (Tahap 2) nantinya menampilkan semua foto dari satu event.
+3. **Dokumentasi per peserta/panitia.** Setiap peserta terdaftar atau panitia event bisa mengunggah paling banyak satu foto sebelum, satu foto sesudah, dan satu laporan tertulis (PDF) per event. Detail Event dan Galeri Dampak menampilkan item dokumentasi yang sudah berstatus `disetujui`.
 4. **Biaya hanya dicatat.** Tidak ada tabel kas, pembayaran, atau donasi. Rupiah disimpan sebagai bilangan bulat.
 5. **Notifikasi dibuat oleh database, bukan oleh aplikasi**, supaya pengguna tidak bisa memalsukan notifikasi dan aplikasi tidak perlu logika tambahan.
 6. **Dokumentasi tidak bisa diunggah untuk event yang dibatalkan**, dan hanya setelah event dimulai. Waktu dihitung dengan zona Asia/Jakarta.

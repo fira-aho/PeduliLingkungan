@@ -2,7 +2,7 @@
 
 Dokumen ini menjembatani PRD, ERD, dan desain Stitch menuju kode Flutter. Tidak ada pembagian peran tetap: semua anggota ikut menulis kode. Pembagian paket kerja bersifat **usulan** dan bisa diubah sesuai kesepakatan kelompok.
 
-**Dokumen acuan:** PRD v1.0, ERD versi 4 (`erd-peduli-lingkungan.md`), daftar 30 UI (Tahap 1 = 20 layar), skrip SQL `supabase/06_panitia_notifikasi_tugas.sql`, desain Stitch.
+**Dokumen acuan:** PRD v1.1, ERD versi 5 (`ERD - Peduli Lingkungan.md`), daftar 30 UI (Tahap 1 = 20 layar), skrip SQL `supabase/01` s/d `07_laporan_tertulis_dokumentasi.sql`, desain Stitch.
 
 ---
 
@@ -24,9 +24,10 @@ Dokumen ini menjembatani PRD, ERD, dan desain Stitch menuju kode Flutter. Tidak 
 | State management | `provider` (sederhana). Sesuaikan dengan yang diajarkan di mata kuliah, lalu **pilih satu dan pakai seragam** |
 | Font | `google_fonts` (Newsreader dan Source Sans 3) |
 | Ambil foto | `image_picker` |
-| Pilih file PDF proposal | `file_picker` |
+| Pilih file PDF (proposal & laporan dokumentasi) | `file_picker` |
 | Peta | `flutter_map`, `latlong2` |
-| Buka tautan peta | `url_launcher` |
+| Geocoding alamat (Nominatim) | `http` |
+| Buka tautan peta & berkas PDF | `url_launcher` |
 | Format tanggal Indonesia | `intl` |
 
 ---
@@ -60,17 +61,17 @@ lib/
   main.dart
   core/
     theme/            token warna, font, ThemeData
-    router/           go_router, penjaga akses per peran
-    supabase/         inisialisasi klien
-    widgets/          komponen bersama: DateStamp, StatusTag, tombol, kolom form, BottomNav, RencanaBiaya, Pilih di peta
+    router/           go_router, penjaga akses per peran (`aturan_akses.dart`)
+    services/         layanan bersama: `geocoding_service.dart` (forward & reverse geocoding Nominatim)
+    supabase/         inisialisasi klien & konfigurasi
+    widgets/          komponen bersama: DateStamp, StatusTag, tombol utama, BottomNav, RencanaBiaya, InputAlamatOtomatis, PilihDiPeta, PratinjauPeta, PemilihPanitia, LoncengNotifikasi
   features/
-    auth/             splash, login, register, kelola pengguna (khusus Admin)
-    events/           beranda, daftar event, detail event, form buat/edit event
+    auth/             splash, login, register, kelola pengguna (khusus Admin), ganti password
+    events/           beranda, daftar event, detail event, form buat/edit event, tugas panitia (layar 28, 29, 30)
     proposals/        form usulan, usulan saya, usulan masuk, detail usulan, formulir persetujuan
-    documentation/    upload dokumentasi
+    documentation/    upload dokumentasi (foto before-after & laporan tertulis PDF)
     profile/          profil
     notifications/    pusat notifikasi (semua jenis, semua peran)
-    panitia/          tugas jabatan: persetujuan dokumentasi, realisasi biaya, pengumuman, pemilih panitia
     (tiap fitur: models/, data/ (repository), screens/, widgets/)
 docs/                 PRD, ERD, rencana ini, tangkapan layar desain
 ```
@@ -84,19 +85,19 @@ Desain di Stitch berjumlah sekitar 38 frame setelah perubahan peran Admin (belum
 | Splash, Login, Register | 1, 2, 3 | Tidak ada kolom kode pengurus. Frame F6 (kode salah) dihapus |
 | Beranda | 4, F1 | Isi dan navigasi menyesuaikan peran. Tiap kartu event punya "Lihat detail" yang membuka ringkasan di tempat (peta mini OpenStreetMap dan tombol Buka di Google Maps). Lonceng untuk **semua peran** |
 | Daftar Event | 5, F12, F9, F11a, F11b | Navigasi menyesuaikan peran. F9 kosong, F11a memuat, F11b error |
-| Detail Event | 6, F15, F3, F2, F14, F5 | Kondisi: Anggota belum daftar (6), Anggota terdaftar Akan Datang (F15), Anggota terdaftar Berlangsung (F3), Pengurus Akan Datang (F2), Pengurus Berlangsung (F14). F5 adalah dialog batalkan. Menampilkan panitia, pengumuman, perbandingan rencana dan realisasi biaya, dan kartu **Tugas Saya** bagi pemegang jabatan. **Tidak ada frame khusus untuk status Selesai**: tampilannya sama dengan Berlangsung dengan tag Selesai |
-| Form Event | 8, F7 | Satu form untuk buat dan edit. Ada bagian **Panitia** dengan Pemilih Panitia, dan edit dapat mengganti panitia |
+| Detail Event | 6, F15, F3, F2, F14, F5 | Kondisi: Anggota belum daftar (6), Anggota terdaftar Akan Datang (F15), Anggota terdaftar Berlangsung (F3), Pengurus Akan Datang (F2), Pengurus Berlangsung (F14). F5 adalah dialog batalkan. Menampilkan panitia, pengumuman, perbandingan rencana dan realisasi biaya, hasil dokumentasi disetujui (galeri foto & daftar Laporan Tertulis PDF yang dapat dibuka/diunduh), dan kartu **Tugas Saya** bagi pemegang jabatan. **Tidak ada frame khusus untuk status Selesai**: tampilannya sama dengan Berlangsung dengan tag Selesai |
+| Form Event | 8, F7 | Satu form untuk buat dan edit. Memakai `InputAlamatOtomatis` & `PilihDiPeta` (autocomplete alamat saat mengetik dan reverse geocoding saat mengetuk peta), bagian **Panitia** dengan Pemilih Panitia, dan edit dapat mengganti panitia |
 | Daftar Usulan Masuk | 9, F10a | F10a kosong |
 | Detail Usulan | 10, F4 | F4 adalah sheet tolak |
 | Formulir Persetujuan | 14, S1 | S1 adalah dialog sukses |
-| Form Ajukan Usulan | 11, S2, S3 | S2 error unggah, S3 file terpilih |
+| Form Ajukan Usulan | 11, S2, S3 | S2 error unggah, S3 file terpilih. Lokasi memakai `InputAlamatOtomatis` & `PilihDiPeta` |
 | Usulan Saya | 12, F10b | F10b kosong |
-| Dokumentasi Event | 13, F8 | Satu layar untuk dua peran. Kolom estimasi sampah hanya untuk Pengurus. Foto tampil beserta statusnya (Menunggu, Disetujui, Ditolak) |
+| Dokumentasi Event | 13, F8 | Satu layar untuk dua peran. Mendukung unggah foto before-after dan **Laporan Tertulis Kegiatan (PDF maks 5 MB)** beserta tombol "Lihat / Unduh PDF". Kolom estimasi sampah hanya untuk Pengurus. Seluruh item tampil beserta statusnya (Menunggu, Disetujui, Ditolak) |
 | Notifikasi | 15, S4 | S4 kosong. **Semua peran**, semua jenis notifikasi |
 | Profil | 7, F13, F16 | Tag peran dan navigasi menyesuaikan peran. F16 adalah versi Admin dengan kartu "Kelola Pengguna" |
 | Kelola Pengguna | 26, F17 | Khusus Admin, dibuka dari Profil. F17 adalah dialog konfirmasi ubah peran |
 | Ganti Password | 27 | Semua peran, dibuka dari Profil. Kode frame ditetapkan di dokumen prompt desain |
-| Persetujuan Dokumentasi | 28 | Ketua event (cadangan Pengurus dan Admin), dibuka dari kartu Tugas Saya |
+| Persetujuan Dokumentasi | 28 | Ketua event (cadangan Pengurus dan Admin), dibuka dari kartu Tugas Saya. Meninjau foto maupun laporan tertulis PDF (dengan kartu pratinjau PDF & tombol "Buka / Unduh PDF") |
 | Realisasi Biaya | 29 | Bendahara event (cadangan), dibuka dari kartu Tugas Saya |
 | Buat Pengumuman | 30 | Sekretaris event (cadangan), dibuka dari kartu Tugas Saya |
 
@@ -189,6 +190,21 @@ Layar 15 untuk semua peran, dan lonceng dengan lencana di layar 4.
 - Fitur Low yang tersisa: FR-16 (galeri dampak, hanya foto disetujui), FR-17 (profil), dan layar Lupa Password.
 
 **Selesai jika:** semua FR High dan Medium lolos uji silang.
+
+---
+
+### Status Penyelesaian Aktual di Cabang `main`
+
+Seluruh paket kerja (**Paket 1 sampai Paket 5**) dan fase wajib (**Fase 0 sampai Fase 6**, termasuk seluruh 20 layar Tahap 1 serta layar tugas panitia 26–30) telah selesai diimplementasikan dan digabungkan ke cabang `main`, termasuk penyelesaian revisi hasil demo dosen:
+
+| Area / Fitur | Status | Keterangan Implementasi di `main` |
+| --- | --- | --- |
+| **Paket 1 — Backend, Migrasi & Auth** | Selesai | Migrasi `01` s/d `07` lengkap (termasuk `supabase/07_laporan_tertulis_dokumentasi.sql`), Login, Register, Kelola Pengguna (Layar 26), Ganti Password (Layar 27), serta RLS & RPC penuh |
+| **Paket 2 — Fondasi, Profil, Navigasi & Peta** | Selesai | Tema *Tanah & Daun*, `AppRouter` + `AturanAkses`, Beranda (Layar 4 + panel ringkasan & peta mini), Profil (Layar 7), `PemilihPanitia`, serta layanan `GeocodingService` (`cariAlamat` forward geocoding & `reverseGeocode` dengan header aman `!kIsWeb`), `InputAlamatOtomatis` (debounce 500 ms), dan pembaruan `PilihDiPeta` |
+| **Paket 3 — Event & Detail Event** | Selesai | Daftar Event (Layar 5), Form Event (Layar 8) terintegrasi `InputAlamatOtomatis` + `PilihDiPeta` + mode edit panitia, serta Detail Event (Layar 6) dengan kartu Tugas Saya, pengumuman, realisasi biaya, galeri foto & daftar **Laporan Tertulis (PDF)** disetujui |
+| **Paket 4 — Usulan & Tugas Ketua/Sekretaris** | Selesai | Daftar Usulan Masuk (Layar 9), Detail Usulan (Layar 10), Form Ajukan Usulan (Layar 11) terintegrasi `InputAlamatOtomatis` + `PilihDiPeta` + `file_picker` PDF asli, Formulir Persetujuan (Layar 14, RPC 14 parameter), Persetujuan Dokumentasi (Layar 28 dengan pratinjau & unduh PDF untuk `jenis == 'laporan'`), dan Buat Pengumuman (Layar 30) |
+| **Paket 5 — Dokumentasi, Notifikasi & Bendahara** | Selesai | Status Usulan Saya (Layar 12), Upload Dokumentasi (Layar 13) dengan foto before-after + **Laporan Tertulis Kegiatan (PDF maks 5 MB)** + tombol "Lihat / Unduh PDF", Pusat Notifikasi 13 jenis (Layar 15), `RencanaBiaya`, dan Realisasi Biaya (Layar 29) |
+| **Verifikasi Kualitas (`analyze` & `test`)** | Selesai | `flutter analyze` bersih (0 error, 0 warning baru) dan seluruh suite `flutter test` (`+62: All tests passed!`, mencakup unit/widget test geocoding forward & reverse, `InputAlamatOtomatis`, `PilihDiPeta`, model & validasi dokumentasi PDF, router akses, ganti password, dan notifikasi) lulus |
 
 ---
 
